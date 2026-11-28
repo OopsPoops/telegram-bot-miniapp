@@ -1285,6 +1285,31 @@ button.st-ico:active{transform:scale(.88)}
 :root[data-theme="dark"] .dp-hl.hl-lo{--hl-ink:#ff8a8e}
 :root[data-theme="dark"] .dp-hl.hl-ok{--hl-ink:#52e0a0}
 :root[data-theme="dark"] .dp-hl.hl-hi{--hl-ink:#ffc46b}
+.dp-hl.hl-nt,.dp-pair.hl-nt{--hl:82,103,232;--hl-ink:#4256d6}
+:root[data-theme="dark"] .dp-hl.hl-nt{--hl-ink:#a9b6ff}
+/* статистика «сахар до / после завтрака и ужина» под бубликом ЦД */
+.meal-stats{margin-top:16px}
+.meal-stats:empty{display:none}
+.ms-title{font-size:13px;font-weight:750;color:var(--muted);margin:0 2px 8px}
+.ms-meal{padding:12px;border-radius:18px;background:rgba(127,127,127,.08);margin-bottom:10px}
+.ms-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;font-weight:800;font-size:15px}
+.ms-head small{font-size:11.5px;font-weight:650;color:var(--muted)}
+.ms-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ms-tile{appearance:none;-webkit-appearance:none;border:0;font:inherit;color:inherit;text-align:left;padding:10px 12px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px rgba(127,127,127,.14);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.ms-tile:active{transform:scale(.97)}
+.ms-tile[disabled]{cursor:default;opacity:.6}
+.ms-tile[disabled]:active{transform:none}
+.ms-lab{font-size:11.5px;font-weight:700;color:var(--muted)}
+.ms-val{font-size:26px;font-weight:850;font-variant-numeric:tabular-nums;line-height:1.15;margin-top:2px}
+.ms-val.lo{color:var(--sg-lo)}.ms-val.ok{color:var(--sg-ok)}.ms-val.hi{color:var(--sg-hi)}
+.ms-sub{font-size:11px;font-weight:650;color:var(--muted);margin-top:2px}
+.ms-cmp{font-size:11px;font-weight:700;margin-top:3px;color:var(--muted)}
+.ms-delta{margin-top:8px;font-size:12.5px;font-weight:700;color:var(--muted)}
+.ms-delta b{font-weight:850;font-size:14px}
+.ms-delta b.lo{color:var(--sg-lo)}.ms-delta b.ok{color:var(--sg-ok)}.ms-delta b.hi{color:var(--sg-hi)}
+.ms-delta small{font-size:11px;font-weight:650}
+.ms-empty{font-size:12.5px;font-weight:650;color:var(--muted);padding:2px 0 4px}
+.ms-note{font-size:11.5px;line-height:1.35;color:var(--muted);margin:2px 2px 0}
 .dp-pair.hl{border-radius:10px;background:rgba(var(--hl),.18);box-shadow:inset 0 0 0 1px rgba(var(--hl),.4)}
 /* строки легенды бублика ЦД — кнопки, открывающие дни группы */
 .range-legend-row.rl-click{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,transform .12s}
@@ -1715,6 +1740,7 @@ button.st-ico:active{transform:scale(.88)}
 <div id="range-legend" class="range-legend"></div>
 <div class="toolbar-count range-total" id="range-count" role="status"></div>
 <div id="range-compare" class="range-compare"></div>
+<div id="meal-stats" class="meal-stats"></div>
 </section>
 <div class="analytics-panel trends-panel" data-panel="dynamics" hidden>
 <section class="trends-grid" id="trendsGrid" aria-label="Динамика средних значений"></section>
@@ -4694,10 +4720,11 @@ function openRangeCalendar(target='range'){
 function renderRangeDonut(){
   const host=document.getElementById('range-donut'),legend=document.getElementById('range-legend'),cmp=document.getElementById('range-compare');
   if(!host)return;
-  if(analyticsState.metric!=='sugar'){setChartCount('range-count',0);drawRangeDonut({host,legend,cmp,rows:[],message:'Доля в цели считается только для сахара.'});return;}
+  if(analyticsState.metric!=='sugar'){setChartCount('range-count',0);drawRangeDonut({host,legend,cmp,rows:[],message:'Доля в цели считается только для сахара.'});renderMealStats(null);return;}
   const sel=rangeSelection(),days=sel.days,rows=sel.rows;
   setChartCount('range-count',rows.length);
   drawRangeDonut({host,legend,cmp,rows,prev:sel.prev,prevLabel:days===1?'вчера':'в предыдущем периоде',numId:'donutNum',countKey:'donut',interactive:true});
+  renderMealStats(sel);
   if(!legend._rlBound){ // строки легенды открывают дни выбранной группы
     legend._rlBound=true;
     const open=e=>{const r=e.target.closest('.range-legend-row[data-k]');if(r){e.preventDefault();openRangeDayPopup(r.dataset.k);}};
@@ -4766,6 +4793,118 @@ function drawRangeDonut({host,legend,cmp,rows,prev=[],prevLabel='в предыд
     const sign=diff>0?`<b class="up">▲ +${diff} п.п.</b>`:diff<0?`<b class="down">▼ ${diff} п.п.</b>`:'<b>без изменений</b>';
     cmp.innerHTML=`${label[0].toUpperCase()+label.slice(1)}: ${pp}% в цели · ${sign}`;
   }else cmp.textContent='';
+}
+/* ===== Средний сахар до / после завтрака и ужина (под бубликом ЦД) =====
+   Приём пищи = первая доза от порога таймера («Включать, если доза от») до 14:00 (завтрак) или после 14:00 (ужин).
+   «До» — сахар, ближайший к дозе (от 90 мин до дозы до 10 мин после; тот же момент = «до»).
+   «После» — первый сахар через 2–6 часов после дозы, не позже следующей основной дозы (как на главной).
+   Среднее считается по дням, где значение есть; пропуски не равны нулю. Прирост — только по дням, где есть и «до», и «после». */
+const MS_SPLIT=14*60,MS_BEFORE_WIN=90,MS_BEFORE_PLUS=10,MS_AFTER_FROM=120,MS_AFTER_TO=360;
+const MS_MEALS=[{k:'breakfast',name:'Завтрак',ico:'🍳'},{k:'dinner',name:'Ужин',ico:'🍽️'}];
+function mealDaysOf(from,to,threshold){
+ const byDay=new Map();
+ analyticsState.measurements.forEach(r=>{
+  if(r.dateObj<from||r.dateObj>to)return;
+  if(r.type!=='sugar'&&!(r.type==='insulin'&&r.value>0))return;
+  let d=byDay.get(r.dateKey);if(!d){d={sugars:[],shots:[]};byDay.set(r.dateKey,d);}
+  (r.type==='sugar'?d.sugars:d.shots).push(r);
+ });
+ const out=[];
+ byDay.forEach((d,key)=>{
+  const byTime=(a,b)=>a.timeObj.minutes-b.timeObj.minutes;
+  const shots=d.shots.slice().sort(byTime),sugars=d.sugars.slice().sort(byTime);
+  MS_MEALS.forEach(({k:meal})=>{
+   const main=shots.find(s=>s.value>=threshold&&((s.timeObj.minutes<MS_SPLIT)===(meal==='breakfast')));
+   if(!main)return;
+   const bm=main.timeObj.minutes,next=shots.find(s=>s.value>=threshold&&s.timeObj.minutes>bm);
+   let before=null,best=1e9;
+   sugars.forEach(s=>{
+    const m=s.timeObj.minutes;
+    if(m<bm-MS_BEFORE_WIN||m>bm+MS_BEFORE_PLUS)return;
+    const dist=Math.abs(m-bm);
+    if(dist<best){best=dist;before=s;} // при равном расстоянии остаётся более ранний
+   });
+   const limit=Math.min(bm+MS_AFTER_TO,next?next.timeObj.minutes:1e9);
+   const after=sugars.find(s=>s.timeObj.minutes>=bm+MS_AFTER_FROM&&s.timeObj.minutes<=limit)||null;
+   out.push({key,meal,main,before,after,sugars,shots});
+  });
+ });
+ return out;
+}
+function mealAggOf(items,meal){
+ const mean=l=>l.length?l.reduce((a,v)=>a+v,0)/l.length:null;
+ const mine=items.filter(x=>x.meal===meal);
+ const bs=mine.filter(x=>x.before),as=mine.filter(x=>x.after),pair=mine.filter(x=>x.before&&x.after);
+ return {days:mine.length,
+  before:{v:mean(bs.map(x=>x.before.value)),n:bs.length,items:bs},
+  after:{v:mean(as.map(x=>x.after.value)),n:as.length,items:as},
+  delta:{v:mean(pair.map(x=>x.after.value-x.before.value)),n:pair.length}};
+}
+function renderMealStats(sel){
+ const host=document.getElementById('meal-stats');
+ if(!host)return;
+ if(!sel||analyticsState.metric!=='sugar'){host.innerHTML='';analyticsState.mealStats=null;return;}
+ const thr=Number(insulinTimerSettings.threshold);
+ if(!(thr>0)){host.innerHTML='<div class="ms-title">Сахар до и после еды</div><div class="ms-note">Порог не задан: в настройках таймера инсулина («Включать, если доза от») стоит 0 ед.</div>';analyticsState.mealStats=null;return;}
+ const cur=mealDaysOf(sel.start,sel.end,thr);
+ const prevStart=new Date(sel.start);prevStart.setDate(prevStart.getDate()-sel.days);
+ const prev=mealDaysOf(prevStart,new Date(sel.start.getTime()-1),thr);
+ analyticsState.mealStats={cur};
+ const prevWord=sel.days===1?'ко вчера':'к прошлому периоду';
+ const byDays=n=>'по '+n+' '+ruPlural(n,'дню','дням','дням');
+ const tile=(meal,part,label,a,p)=>{
+  if(!a.n)return `<button type="button" class="ms-tile" disabled><div class="ms-lab">${label}</div><div class="ms-val">—</div><div class="ms-sub">нет данных</div></button>`;
+  let cmp='';
+  if(p.n>=3&&p.v!==null){
+   const diff=Math.round(a.v*10)/10-Math.round(p.v*10)/10;
+   cmp=`<div class="ms-cmp">${diff>0?'▲ '+trendSigned(diff,1):diff<0?'▼ '+trendSigned(diff,1):'без изменений'}${diff?' '+prevWord:''}</div>`;
+  }
+  return `<button type="button" class="ms-tile" data-meal="${meal}" data-part="${part}" aria-label="${label}: показать дни"><div class="ms-lab">${label}</div><div class="ms-val ${sugarTone(a.v)}">${fmtMmol(a.v)}</div><div class="ms-sub">${byDays(a.n)}</div>${cmp}</button>`;
+ };
+ let html='<div class="ms-title">Средний сахар до и после еды</div>';
+ MS_MEALS.forEach(({k,name,ico})=>{
+  const a=mealAggOf(cur,k),p=mealAggOf(prev,k);
+  html+=`<div class="ms-meal"><div class="ms-head"><span>${ico} ${name}</span><small>доза от ${fmtDose(thr)} ед. · ${a.days} ${ruPlural(a.days,'день','дня','дней')}</small></div>`;
+  if(!a.days)html+=`<div class="ms-empty">В этом периоде нет ${k==='breakfast'?'завтраков':'ужинов'} с дозой от ${fmtDose(thr)} ед.</div>`;
+  else{
+   html+='<div class="ms-grid">'+tile(k,'before','До еды',a.before,p.before)+tile(k,'after','Через 2–6 ч',a.after,p.after)+'</div>';
+   if(a.delta.n){
+    const d=a.delta.v,pd=p.delta;
+    let dcmp='';
+    if(pd.n>=3&&pd.v!==null){const diff=Math.round(d*10)/10-Math.round(pd.v*10)/10;if(diff)dcmp=` · ${diff>0?'▲':'▼'} ${trendSigned(diff,1)} ${prevWord}`;}
+    html+=`<div class="ms-delta">Прирост после еды: <b class="${sugarTone(a.after.v)}">${Math.round(d*10)/10===0?'0':(d>0?'▲ ':'▼ ')+trendSigned(d,1)}</b> <small>${byDays(a.delta.n)}${dcmp}</small></div>`;
+   }
+  }
+  html+='</div>';
+ });
+ html+='<div class="ms-note">Дни без завтрака или ужина, а также без нужного сахара, в среднее не входят и нулями не считаются. Прирост считается только по дням, где есть и «до», и «после». Нажми на плитку, чтобы увидеть дни.</div>';
+ host.innerHTML=html;
+ if(!host._msBound){
+  host._msBound=true;
+  host.addEventListener('click',e=>{
+   const t=e.target.closest('.ms-tile[data-meal]');
+   if(t&&!t.disabled)openMealDays(t.dataset.meal,t.dataset.part);
+  });
+ }
+}
+/* Нажатие на плитку: окно дней, из которых собрано среднее; доза и сахар этого приёма выделены */
+function openMealDays(meal,part){
+ const st=analyticsState.mealStats;
+ if(!st||typeof window.openDayMarks!=='function')return;
+ const list=st.cur.filter(x=>x.meal===meal&&x[part]);
+ if(!list.length)return;
+ list.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0); // от старых дней к новым
+ const nightMap=analyticsState.doses&&analyticsState.doses.night;
+ const today=new Date();today.setHours(12,0,0,0);
+ const items=list.map(x=>{
+  const p=x.key.split('-').map(Number),date=new Date(p[0],p[1]-1,p[2],12);
+  const n=nightMap&&nightMap.get?nightMap.get(x.key):null;
+  const pick=r=>({m:r.timeObj.minutes,t:r.timeObj.text,v:r.value});
+  return {off:Math.round((date-today)/864e5),sugars:x.sugars.map(pick),shots:x.shots.map(pick),night:n?{value:n.value,approx:n.approx}:null,
+   marks:new Set(['i:'+x.main.timeObj.text,'s:'+x[part].timeObj.text])};
+ });
+ const name=meal==='breakfast'?'Завтрак':'Ужин';
+ window.openDayMarks(items,{title:name+' · '+(part==='before'?'до еды':'через 2–6 ч'),hint:part==='before'?'сахар, ближайший к дозе':'первый сахар через 2–6 ч после дозы'});
 }
 function idealZoneSvg(yFn,yMin,yMax,left,right,clipId){
   const top=Math.min(IDEAL_HIGH,yMax),bottom=Math.max(IDEAL_LOW,yMin);
@@ -7325,7 +7464,7 @@ function dpHtml(spec,multi){
  pairs.sort((a,b)=>a.m-b.m);
  const sugarFmt=x=>'<b class="dp-v '+cls(x.v,t)+'">'+fs(x.v)+'</b>';
  const insFmt=x=>'<b class="dp-v">'+fmtDose(x.v)+'<small> ед.</small></b>';
- const timeline=spec.loading?'<div class="dp-empty busy">'+(spec.loadingText||'Ищу похожие случаи…')+'</div>':pairs.length?pairs.map(p=>'<div class="dp-pair'+(spec.mark&&p.s&&p.s.t===spec.mark?' mark':'')+(spec.hl&&p.s&&cls(p.s.v,t)===spec.hl?' hl hl-'+spec.hl:'')+'">'+cell(p.s,sugarFmt)+cell(p.i,insFmt)+'</div>').join(''):'<div class="dp-empty">'+(spec.emptyText||'нет записей за этот день')+'</div>';
+ const timeline=spec.loading?'<div class="dp-empty busy">'+(spec.loadingText||'Ищу похожие случаи…')+'</div>':pairs.length?pairs.map(p=>'<div class="dp-pair'+(spec.mark&&p.s&&p.s.t===spec.mark?' mark':'')+(spec.hl&&p.s&&cls(p.s.v,t)===spec.hl?' hl hl-'+spec.hl:'')+(spec.hlSet&&((p.s&&spec.hlSet.has('s:'+p.s.t))||(p.i&&spec.hlSet.has('i:'+p.i.t)))?' hl hl-nt':'')+'">'+cell(p.s,sugarFmt)+cell(p.i,insFmt)+'</div>').join(''):'<div class="dp-empty">'+(spec.emptyText||'нет записей за этот день')+'</div>';
  const night=spec.night;
  const foot=[avg!==null?'ср. сахар '+fs(avg):'',shots.length?'Σ инсулин '+fmtDose(sum)+' ед.':'',night?'🌙 ночной '+(night.approx?'≈':'')+fmtDose(night.value)+' ед.':''].filter(Boolean).join(' · ');
  return '<section class="dp'+(spec.sumHtml?' has-sum':'')+'" role="dialog" aria-modal="true" aria-label="Сахар и инсулин за день">'
@@ -7354,7 +7493,7 @@ function dpRender(){
  }
  const list=el.querySelector('.dp-list');
  if(list)list.addEventListener('scroll',dpMoreCheck,{passive:true});
- if(list&&spec.hl){ /* длинный день: сразу показываем первое выделенное значение */
+ if(list&&(spec.hl||spec.hlSet)){ /* длинный день: сразу показываем первое выделенное значение */
   const first=list.querySelector('.dp-pair.hl');
   if(first&&list.scrollHeight>list.clientHeight)list.scrollTop=Math.max(0,first.getBoundingClientRect().top-list.getBoundingClientRect().top+list.scrollTop-6);
  }
@@ -7482,6 +7621,20 @@ window.openDayHighlight=function(items,opts){
   const dm=date.getFullYear()===new Date().getFullYear()?d.dm:d.dm+'.'+date.getFullYear();
   return {name:d.name,sub:d.name.toLowerCase()===d.wd?dm:dm+' · '+d.wd,sugars:it.sugars||[],shots:it.shots||[],night:it.night||null,sumHtml:'',hl:opts.tone,
    note:'<div class="dp-hl hl-'+opts.tone+'"><i></i><b>'+escapeHtml(opts.title)+'</b><span>'+escapeHtml(opts.hint)+'</span>'+(n>1?'<em>день '+(i+1)+' из '+n+'</em>':'')+'</div>'};
+ });
+ dpOpen(specs,n-1,{noWrap:true});
+};
+
+/* Окно дней для плиток «сахар до / после еды»: выделены доза и сахар, из которых собрано среднее (it.marks: 's:время' / 'i:время') */
+window.openDayMarks=function(items,opts){
+ if(!items||!items.length||!opts)return;
+ const n=items.length;
+ const specs=items.map((it,i)=>()=>{
+  const off=Math.min(0,Math.trunc(Number(it.off)||0));
+  const d=dayInfo(off),date=new Date();date.setHours(12,0,0,0);date.setDate(date.getDate()+off);
+  const dm=date.getFullYear()===new Date().getFullYear()?d.dm:d.dm+'.'+date.getFullYear();
+  return {name:d.name,sub:d.name.toLowerCase()===d.wd?dm:dm+' · '+d.wd,sugars:it.sugars||[],shots:it.shots||[],night:it.night||null,sumHtml:'',hlSet:it.marks||new Set(),
+   note:'<div class="dp-hl hl-nt"><i></i><b>'+escapeHtml(opts.title)+'</b><span>'+escapeHtml(opts.hint)+'</span>'+(n>1?'<em>день '+(i+1)+' из '+n+'</em>':'')+'</div>'};
  });
  dpOpen(specs,n-1,{noWrap:true});
 };
