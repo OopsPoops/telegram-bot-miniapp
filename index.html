@@ -1860,7 +1860,7 @@ button.st-ico:active{transform:scale(.88)}
 <label class="st-row st-pick"><span class="st-t">Всегда</span><input type="radio" name="insulinTimerMode" value="always" onchange="updateTimerMode()"><svg class="st-ck"><use href="#i-check"/></svg></label>
 <label class="st-row st-pick"><span class="st-t">От дозы</span><input type="radio" name="insulinTimerMode" value="threshold" onchange="updateTimerMode()"><svg class="st-ck"><use href="#i-check"/></svg></label>
 <label class="st-row st-pick"><span class="st-t">Выкл.</span><input type="radio" name="insulinTimerMode" value="off" onchange="updateTimerMode()"><svg class="st-ck"><use href="#i-check"/></svg></label>
-<div class="st-row" id="timerThresholdSetting" hidden><label class="st-t" for="timerThresholdInput">Включать, если доза от</label><input class="st-in" id="timerThresholdInput" type="number" inputmode="decimal" min="0" step="0.5" aria-label="Порог дозы в единицах"><span class="st-u">ед.</span></div>
+<div class="st-row" id="timerThresholdSetting" hidden><label class="st-t" for="timerThresholdInput">Включать, если доза от</label><input class="st-in" id="timerThresholdInput" type="number" inputmode="decimal" min="0" max="15" step="0.5" onchange="updateTimerThreshold()" onkeydown="if(event.key==='Enter')this.blur()" aria-label="Порог дозы в единицах"><span class="st-u">ед.</span></div>
 </div>
 <div class="st-sec">Напоминания</div>
 <div class="st-card">
