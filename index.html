@@ -7633,7 +7633,7 @@ window.openDayMarks=function(items,opts){
   const d=dayInfo(off),date=new Date();date.setHours(12,0,0,0);date.setDate(date.getDate()+off);
   const dm=date.getFullYear()===new Date().getFullYear()?d.dm:d.dm+'.'+date.getFullYear();
   return {name:d.name,sub:d.name.toLowerCase()===d.wd?dm:dm+' · '+d.wd,sugars:it.sugars||[],shots:it.shots||[],night:it.night||null,sumHtml:'',hlSet:it.marks||new Set(),
-   note:'<div class="dp-hl hl-nt"><i></i><b>'+escapeHtml(opts.title)+'</b><span>'+escapeHtml(opts.hint)+'</span>'+(n>1?'<em>день '+(i+1)+' из '+n+'</em>':'')+'</div>'};
+   note:'<div class="dp-hl hl-nt"><i></i><b>'+escapeHtml(opts.title)+'</b>'+(n>1?'<em style="margin-left:auto">день '+(i+1)+' из '+n+'</em>':'')+'</div>'};
  });
  dpOpen(specs,n-1,{noWrap:true});
 };
