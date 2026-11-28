@@ -4857,7 +4857,7 @@ function renderMealStats(sel){
   let cmp='';
   if(p.n>=3&&p.v!==null){
    const diff=Math.round(a.v*10)/10-Math.round(p.v*10)/10;
-   cmp=`<div class="ms-cmp">${diff>0?'▲ '+trendSigned(diff,1):diff<0?'▼ '+trendSigned(diff,1):'без изменений'}${diff?' '+prevWord:''}</div>`;
+   cmp=`<div class="ms-cmp">${diff>0?'▲ '+trendSigned(diff,1):diff<0?'▼ '+trendSigned(diff,1):'без изменений'}</div>`;
   }
   return `<button type="button" class="ms-tile" data-meal="${meal}" data-part="${part}" aria-label="${label}: показать дни"><div class="ms-lab">${label}</div><div class="ms-val ${sugarTone(a.v)}">${fmtMmol(a.v)}</div><div class="ms-sub">${byDays(a.n)}</div>${cmp}</button>`;
  };
@@ -4871,13 +4871,12 @@ function renderMealStats(sel){
    if(a.delta.n){
     const d=a.delta.v,pd=p.delta;
     let dcmp='';
-    if(pd.n>=3&&pd.v!==null){const diff=Math.round(d*10)/10-Math.round(pd.v*10)/10;if(diff)dcmp=` · ${diff>0?'▲':'▼'} ${trendSigned(diff,1)} ${prevWord}`;}
+    if(pd.n>=3&&pd.v!==null){const diff=Math.round(d*10)/10-Math.round(pd.v*10)/10;if(diff)dcmp=` · ${diff>0?'▲':'▼'} ${trendSigned(diff,1)}`;}
     html+=`<div class="ms-delta">Прирост после еды: <b class="${sugarTone(a.after.v)}">${Math.round(d*10)/10===0?'0':(d>0?'▲ ':'▼ ')+trendSigned(d,1)}</b> <small>${byDays(a.delta.n)}${dcmp}</small></div>`;
    }
   }
   html+='</div>';
  });
- html+='<div class="ms-note">Дни без завтрака или ужина, а также без нужного сахара, в среднее не входят и нулями не считаются. Прирост считается только по дням, где есть и «до», и «после». Нажми на плитку, чтобы увидеть дни.</div>';
  host.innerHTML=html;
  if(!host._msBound){
   host._msBound=true;
