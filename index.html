@@ -1290,10 +1290,12 @@ button.st-ico:active{transform:scale(.88)}
 /* статистика «сахар до / после завтрака и ужина» под бубликом ЦД */
 .meal-stats{margin-top:16px}
 .meal-stats:empty{display:none}
-.ms-title{font-size:13px;font-weight:750;color:var(--muted);margin:0 2px 8px}
+.night-morning{margin-bottom:12px}
+.night-cap{font-size:12.5px;font-weight:700;color:var(--muted);text-align:center;margin:0 0 6px}
+.mc-title{font-size:13px;font-weight:750;color:var(--muted);margin:0 2px 8px}
 .ms-meal{padding:12px;border-radius:18px;background:rgba(127,127,127,.08);margin-bottom:10px}
-.ms-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;font-weight:800;font-size:15px}
-.ms-head small{font-size:11.5px;font-weight:650;color:var(--muted)}
+.mc-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;font-weight:800;font-size:15px}
+.mc-head small{font-size:11.5px;font-weight:650;color:var(--muted)}
 .ms-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ms-tile{appearance:none;-webkit-appearance:none;border:0;font:inherit;color:inherit;text-align:left;padding:10px 12px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 1px rgba(127,127,127,.14);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
 .ms-tile:active{transform:scale(.97)}
@@ -1712,6 +1714,12 @@ button.st-ico:active{transform:scale(.88)}
 <option value="1">Сегодня</option><option value="3">3 дня</option><option value="7">7 дней</option><option value="14" selected>14 дней</option><option value="21">21 день</option><option value="30">30 дней</option><option value="custom" id="dose-custom-opt" hidden>Свой период</option>
 </select>
 <button class="range-cal-btn" id="dose-cal-btn" type="button" onclick="openRangeCalendar('dose')" aria-label="Выбрать период в календаре" title="Календарь"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
+</div>
+<div id="night-morning" class="night-morning" hidden>
+<div class="night-cap">Утренний сахар после ночного</div>
+<div id="night-donut" class="range-donut"></div>
+<div id="night-legend" class="range-legend"></div>
+<div id="night-compare" class="range-compare"></div>
 </div>
 <div id="dose-split" class="dose-split" hidden>
 <div id="split-donut" class="range-donut"></div>
@@ -4845,34 +4853,36 @@ function renderMealStats(sel){
  if(!host)return;
  if(!sel||analyticsState.metric!=='sugar'){host.innerHTML='';analyticsState.mealStats=null;return;}
  const thr=Number(insulinTimerSettings.threshold);
- if(!(thr>0)){host.innerHTML='<div class="ms-title">Сахар до и после еды</div><div class="ms-note">Порог не задан: в настройках таймера инсулина («Включать, если доза от») стоит 0 ед.</div>';analyticsState.mealStats=null;return;}
+ if(!(thr>0)){host.innerHTML='<div class="mc-title">Сахар до и после еды</div><div class="ms-note">Порог не задан: в настройках таймера инсулина («Включать, если доза от») стоит 0 ед.</div>';analyticsState.mealStats=null;return;}
  const cur=mealDaysOf(sel.start,sel.end,thr);
  const prevStart=new Date(sel.start);prevStart.setDate(prevStart.getDate()-sel.days);
  const prev=mealDaysOf(prevStart,new Date(sel.start.getTime()-1),thr);
  analyticsState.mealStats={cur};
- const prevWord=sel.days===1?'ко вчера':'к прошлому периоду';
  const byDays=n=>'по '+n+' '+ruPlural(n,'дню','дням','дням');
  const tile=(meal,part,label,a,p)=>{
   if(!a.n)return `<button type="button" class="ms-tile" disabled><div class="ms-lab">${label}</div><div class="ms-val">—</div><div class="ms-sub">нет данных</div></button>`;
   let cmp='';
   if(p.n>=3&&p.v!==null){
    const diff=Math.round(a.v*10)/10-Math.round(p.v*10)/10;
-   cmp=`<div class="ms-cmp">${diff>0?'▲ '+trendSigned(diff,1):diff<0?'▼ '+trendSigned(diff,1):'без изменений'}</div>`;
+   cmp=`<div class="ms-cmp">${diff>0?'▲ '+trendSigned(diff,1):diff<0?'▼ '+trendSigned(diff,1):'без изменений'} · было ${fmtMmol(p.v)}</div>`;
   }
   return `<button type="button" class="ms-tile" data-meal="${meal}" data-part="${part}" aria-label="${label}: показать дни"><div class="ms-lab">${label}</div><div class="ms-val ${sugarTone(a.v)}">${fmtMmol(a.v)}</div><div class="ms-sub">${byDays(a.n)}</div>${cmp}</button>`;
  };
- let html='<div class="ms-title">Средний сахар до и после еды</div>';
+ let html='<div class="mc-title">Средний сахар до и после еды</div>';
  MS_MEALS.forEach(({k,name,ico})=>{
   const a=mealAggOf(cur,k),p=mealAggOf(prev,k);
-  html+=`<div class="ms-meal"><div class="ms-head"><span>${ico} ${name}</span><small>доза от ${fmtDose(thr)} ед. · ${a.days} ${ruPlural(a.days,'день','дня','дней')}</small></div>`;
+  html+=`<div class="ms-meal"><div class="mc-head"><span>${ico} ${name}</span><small>доза от ${fmtDose(thr)} ед. · ${a.days} ${ruPlural(a.days,'день','дня','дней')}</small></div>`;
   if(!a.days)html+=`<div class="ms-empty">В этом периоде нет ${k==='breakfast'?'завтраков':'ужинов'} с дозой от ${fmtDose(thr)} ед.</div>`;
   else{
    html+='<div class="ms-grid">'+tile(k,'before','До еды',a.before,p.before)+tile(k,'after','Через 2–6 ч',a.after,p.after)+'</div>';
    if(a.delta.n){
     const d=a.delta.v,pd=p.delta;
     let dcmp='';
-    if(pd.n>=3&&pd.v!==null){const diff=Math.round(d*10)/10-Math.round(pd.v*10)/10;if(diff)dcmp=` · ${diff>0?'▲':'▼'} ${trendSigned(diff,1)}`;}
-    html+=`<div class="ms-delta">Прирост после еды: <b class="${sugarTone(a.after.v)}">${Math.round(d*10)/10===0?'0':(d>0?'▲ ':'▼ ')+trendSigned(d,1)}</b> <small>${byDays(a.delta.n)}${dcmp}</small></div>`;
+    if(pd.n>=1&&pd.v!==null){
+     const diff=Math.round(d*10)/10-Math.round(pd.v*10)/10;
+     dcmp=`<div class="ms-cmp">${diff>0?'▲ '+trendSigned(diff,1):diff<0?'▼ '+trendSigned(diff,1):'без изменений'} · было ${trendSigned(pd.v,1)}</div>`;
+    }
+    html+=`<div class="ms-delta">Прирост после еды: <b>${Math.round(d*10)/10===0?'0':(d>0?'▲ ':'▼ ')+trendSigned(d,1)}</b> <small>${byDays(a.delta.n)}</small></div>${dcmp}`;
    }
   }
   html+='</div>';
@@ -4904,6 +4914,70 @@ function openMealDays(meal,part){
  });
  const name=meal==='breakfast'?'Завтрак':'Ужин';
  window.openDayMarks(items,{title:name+' · '+(part==='before'?'до еды':'через 2–6 ч'),hint:part==='before'?'сахар, ближайший к дозе':'первый сахар через 2–6 ч после дозы'});
+}
+/* ===== Бублик «утренний сахар» на ЦД → Ночной =====
+   Утро = первый замер с 2:00 до 12:00; период считается по дате утреннего замера.
+   Доли и цвета — по единому целевому диапазону из настроек. Дни без утреннего замера пропускаются. */
+const NM_FROM=2*60,NM_TO=12*60,NM_EVENING_FROM=18*60,NM_SHOT_FROM=19*60,NM_SHOT_TO=22*60;
+function nightDayIndex(){
+ const map=new Map();
+ analyticsState.measurements.forEach(r=>{
+  if(r.type!=='sugar'&&!(r.type==='insulin'&&r.value>0))return;
+  let d=map.get(r.dateKey);
+  if(!d){d={date:r.dateObj,sugars:[],shots:[]};map.set(r.dateKey,d);}
+  (r.type==='sugar'?d.sugars:d.shots).push(r);
+ });
+ return map;
+}
+function nightMorningsOf(ix,from,to){
+ const out=[];
+ ix.forEach((d,key)=>{
+  if(d.date<from||d.date>to)return;
+  const morning=d.sugars.filter(s=>s.timeObj.minutes>=NM_FROM&&s.timeObj.minutes<NM_TO).sort((a,b)=>a.timeObj.minutes-b.timeObj.minutes)[0];
+  if(morning)out.push({key,date:d.date,morning});
+ });
+ return out;
+}
+function renderNightMorning(sel){
+ const host=document.getElementById('night-donut'),legend=document.getElementById('night-legend'),cmp=document.getElementById('night-compare');
+ if(!host||!legend||!cmp)return;
+ const ix=nightDayIndex();
+ const cur=nightMorningsOf(ix,sel.start,sel.end);
+ const prevStart=new Date(sel.start);prevStart.setDate(prevStart.getDate()-sel.days);
+ const prev=nightMorningsOf(ix,prevStart,new Date(sel.start.getTime()-1));
+ drawRangeDonut({host,legend,cmp,rows:cur.map(e=>e.morning),prev:prev.map(e=>e.morning),prevLabel:sel.days===1?'вчера':'в предыдущем периоде',numId:'nightDonutNum',countKey:'nightdonut',interactive:true,
+  message:cur.length?undefined:'За этот период нет утренних замеров (с 2:00 до 12:00).'});
+ if(!legend._nmBound){ // строки легенды открывают утра выбранной группы
+  legend._nmBound=true;
+  const open=e=>{const r=e.target.closest('.range-legend-row[data-k]');if(r){e.preventDefault();openNightMorningPopup(r.dataset.k);}};
+  legend.addEventListener('click',open);
+  legend.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')open(e);});
+ }
+}
+function openNightMorningPopup(k){
+ const group=RANGE_GROUPS[k];
+ if(!group||analyticsState.metric!=='night'||typeof window.openNightMornings!=='function')return;
+ const sel=doseSelection(),ix=nightDayIndex();
+ const list=nightMorningsOf(ix,sel.start,sel.end).filter(e=>rangeClass(e.morning.value)===k).sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0); // от старых к новым
+ if(!list.length)return;
+ const nightMap=analyticsState.doses&&analyticsState.doses.night;
+ const today=new Date();today.setHours(12,0,0,0);
+ const pick=r=>({m:r.timeObj.minutes,t:r.timeObj.text,v:r.value});
+ const p2=n=>String(n).padStart(2,'0');
+ const items=list.map(e=>{
+  const evening=new Date(e.date);evening.setHours(12,0,0,0);evening.setDate(evening.getDate()-1); // вечер предыдущего дня и ночная доза
+  const keyE=dateKey(evening),dE=ix.get(keyE)||{sugars:[],shots:[]},dD=ix.get(e.key);
+  const sugD=dD.sugars.map(pick),shotsD=dD.shots.map(pick),sugE=dE.sugars.map(pick).sort((a,b)=>a.m-b.m),shotsE=dE.shots.map(pick);
+  const mo=pick(e.morning);
+  let ev=null;sugE.forEach(x=>{if(x.m>=NM_EVENING_FROM)ev=x;});
+  const low=sugD.filter(x=>x.m<mo.m&&rangeClass(x.v)==='low');
+  const late=shotsE.filter(x=>x.m>=NM_SHOT_FROM&&x.m<=NM_SHOT_TO);
+  const dn=nightMap&&nightMap.get?nightMap.get(keyE):null;
+  const date=new Date(e.date);date.setHours(12,0,0,0);
+  return {off:Math.round((date-today)/864e5),sugars:sugD,shots:shotsD,
+   row:{main:p2(evening.getDate())+'.'+p2(evening.getMonth()+1),sub:shotsE.length?'Σ'+fmtDose(shotsE.reduce((a,x)=>a+x.v,0)):'',ev,mo,dose:dn?{value:dn.value,approx:dn.approx,fact:dn.fact}:null,late,low}};
+ });
+ window.openNightMornings(items,{tone:group.tone,title:'Утро · '+group.title.toLowerCase()});
 }
 function idealZoneSvg(yFn,yMin,yMax,left,right,clipId){
   const top=Math.min(IDEAL_HIGH,yMax),bottom=Math.max(IDEAL_LOW,yMin);
@@ -5890,9 +5964,12 @@ function renderDoseChart(){
  const okSwatch=document.getElementById('dose-swatch-ok');if(okSwatch)okSwatch.style.background=color;
  const splitBox=document.getElementById('dose-split'),barsHead=document.getElementById('dose-bars-head'),barsTitle=document.getElementById('dose-bars-title');
  if(splitBox)splitBox.hidden=kind!=='insulin';
- if(barsHead)barsHead.classList.toggle('solo',kind!=='insulin'); // без бублика над заголовком разделитель не нужен
+ const nightBox=document.getElementById('night-morning');
+ if(nightBox)nightBox.hidden=kind!=='night';
+ if(barsHead)barsHead.classList.toggle('solo',false); // над заголовком столбиков и у инсулина, и у ночного стоит бублик
  if(barsTitle)barsTitle.textContent=kind==='insulin'?'Доза за день · ЦД':'Ночной за день · ЦД';
  if(kind==='insulin')renderInsulinSplit();
+ if(kind==='night')renderNightMorning(sel);
  const series=doseSeriesRange(kind,sel.start,sel.end);
  const count=document.getElementById('dose-count');
  if(count)count.textContent=series.some(day=>day.value!==null)?series.filter(day=>day.value!==null).length+' дн.':'';
@@ -7463,7 +7540,7 @@ function dpHtml(spec,multi){
  pairs.sort((a,b)=>a.m-b.m);
  const sugarFmt=x=>'<b class="dp-v '+cls(x.v,t)+'">'+fs(x.v)+'</b>';
  const insFmt=x=>'<b class="dp-v">'+fmtDose(x.v)+'<small> ед.</small></b>';
- const timeline=spec.loading?'<div class="dp-empty busy">'+(spec.loadingText||'Ищу похожие случаи…')+'</div>':pairs.length?pairs.map(p=>'<div class="dp-pair'+(spec.mark&&p.s&&p.s.t===spec.mark?' mark':'')+(spec.hl&&p.s&&cls(p.s.v,t)===spec.hl?' hl hl-'+spec.hl:'')+(spec.hlSet&&((p.s&&spec.hlSet.has('s:'+p.s.t))||(p.i&&spec.hlSet.has('i:'+p.i.t)))?' hl hl-nt':'')+'">'+cell(p.s,sugarFmt)+cell(p.i,insFmt)+'</div>').join(''):'<div class="dp-empty">'+(spec.emptyText||'нет записей за этот день')+'</div>';
+ const timeline=spec.loading?'<div class="dp-empty busy">'+(spec.loadingText||'Ищу похожие случаи…')+'</div>':pairs.length?pairs.map(p=>'<div class="dp-pair'+(spec.mark&&p.s&&p.s.t===spec.mark?' mark':'')+(spec.hl&&p.s&&cls(p.s.v,t)===spec.hl?' hl hl-'+spec.hl:'')+(spec.hlSet&&((p.s&&spec.hlSet.has('s:'+p.s.t))||(p.i&&spec.hlSet.has('i:'+p.i.t)))?' hl hl-'+(spec.hlTone||'nt'):'')+'">'+cell(p.s,sugarFmt)+cell(p.i,insFmt)+'</div>').join(''):'<div class="dp-empty">'+(spec.emptyText||'нет записей за этот день')+'</div>';
  const night=spec.night;
  const foot=[avg!==null?'ср. сахар '+fs(avg):'',shots.length?'Σ инсулин '+fmtDose(sum)+' ед.':'',night?'🌙 ночной '+(night.approx?'≈':'')+fmtDose(night.value)+' ед.':''].filter(Boolean).join(' · ');
  return '<section class="dp'+(spec.sumHtml?' has-sum':'')+'" role="dialog" aria-modal="true" aria-label="Сахар и инсулин за день">'
@@ -7634,6 +7711,21 @@ window.openDayMarks=function(items,opts){
   const dm=date.getFullYear()===new Date().getFullYear()?d.dm:d.dm+'.'+date.getFullYear();
   return {name:d.name,sub:d.name.toLowerCase()===d.wd?dm:dm+' · '+d.wd,sugars:it.sugars||[],shots:it.shots||[],night:it.night||null,sumHtml:'',hlSet:it.marks||new Set(),
    note:'<div class="dp-hl hl-nt"><i></i><b>'+escapeHtml(opts.title)+'</b>'+(n>1?'<em style="margin-left:auto">день '+(i+1)+' из '+n+'</em>':'')+'</div>'};
+ });
+ dpOpen(specs,n-1,{noWrap:true});
+};
+
+/* Окно дней из бублика «утренний сахар» (ЦД → Ночной): сверху строка «вечер → доза → утро», утреннее значение выделено цветом группы */
+window.openNightMornings=function(items,opts){
+ if(!items||!items.length||!opts)return;
+ const n=items.length,t=target();
+ const specs=items.map((it,i)=>()=>{
+  const off=Math.min(0,Math.trunc(Number(it.off)||0));
+  const d=dayInfo(off),date=new Date();date.setHours(12,0,0,0);date.setDate(date.getDate()+off);
+  const dm=date.getFullYear()===new Date().getFullYear()?d.dm:d.dm+'.'+date.getFullYear();
+  return {name:d.name,sub:d.name.toLowerCase()===d.wd?dm:dm+' · '+d.wd,sugars:it.sugars||[],shots:it.shots||[],night:null,
+   sumHtml:'<div class="dp-sum">'+nightHead()+nightRowHtml(it.row,t)+'</div>',hlSet:new Set(['s:'+it.row.mo.t]),hlTone:opts.tone,
+   note:'<div class="dp-hl hl-'+opts.tone+'"><i></i><b>'+escapeHtml(opts.title)+'</b>'+(n>1?'<em style="margin-left:auto">день '+(i+1)+' из '+n+'</em>':'')+'</div>'};
  });
  dpOpen(specs,n-1,{noWrap:true});
 };
