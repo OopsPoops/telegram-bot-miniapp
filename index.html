@@ -4731,7 +4731,7 @@ function renderRangeDonut(){
   if(analyticsState.metric!=='sugar'){setChartCount('range-count',0);drawRangeDonut({host,legend,cmp,rows:[],message:'Доля в цели считается только для сахара.'});renderMealStats(null);return;}
   const sel=rangeSelection(),days=sel.days,rows=sel.rows;
   setChartCount('range-count',rows.length);
-  drawRangeDonut({host,legend,cmp,rows,prev:sel.prev,prevLabel:days===1?'вчера':'в предыдущем периоде',numId:'donutNum',countKey:'donut',interactive:true});
+  drawRangeDonut({host,legend,cmp,rows,prev:sel.prev,prevLabel:days===1?'вчера':'в предыдущем периоде',numId:'donutNum',countKey:'donut',interactive:true,withDays:true});
   renderMealStats(sel);
   if(!legend._rlBound){ // строки легенды открывают дни выбранной группы
     legend._rlBound=true;
@@ -4769,7 +4769,7 @@ function openRangeDayPopup(k){
   window.openDayHighlight(items,{tone:group.tone,title:group.title,hint:rangeGroupHint(k)});
 }
 // Рисует бублик «доля измерений в диапазоне» — общий для вкладки «Графики» и дайджеста месяца
-function drawRangeDonut({host,legend,cmp,rows,prev=[],prevLabel='в предыдущем периоде',numId='donutNum',countKey='donut',message:fixed,interactive=false}){
+function drawRangeDonut({host,legend,cmp,rows,prev=[],prevLabel='в предыдущем периоде',numId='donutNum',countKey='donut',message:fixed,interactive=false,withDays=false}){
   const message=text=>{host.style.aspectRatio='auto';host.innerHTML='<div class="analytics-message">'+text+'</div>';legend.innerHTML='';cmp.innerHTML='';};
   if(fixed){message(fixed);return;}
   if(!rows.length){message('За этот период нет измерений.');return;}
@@ -4788,9 +4788,10 @@ function drawRangeDonut({host,legend,cmp,rows,prev=[],prevLabel='в предыд
   const num=document.getElementById(numId);if(num)countUp(num,countKey);
   const medianOf=key=>{const v=rows.filter(r=>rangeClass(r.value)===key).map(r=>r.value).sort((a,b)=>a-b);if(!v.length)return '—';const m=Math.floor(v.length/2);return fmtMmol(v.length%2?v[m]:(v[m-1]+v[m])/2);};
   const minMaxOf=key=>{const v=rows.filter(r=>rangeClass(r.value)===key).map(r=>r.value);return v.length?`мин ${fmtMmol(Math.min(...v))} · макс ${fmtMmol(Math.max(...v))}`:'мин — · макс —';};
+  const daysOf=key=>new Set(rows.filter(r=>rangeClass(r.value)===key).map(r=>r.dateKey)).size; // сколько разных дней дали значения этой группы
   const row=(k,name,hint,pct,count)=>{
     const go=interactive&&count>0; // нажатие открывает дни группы (только на вкладке «Графики»)
-    return `<div class="range-legend-row${go?' rl-click':''}"${go?` data-k="${k}" role="button" tabindex="0" aria-label="${name}: показать дни"`:''}><span class="range-dot ${k}"></span><div class="range-legend-name">${name}<small>${hint}</small><small class="rl-mm">${minMaxOf(k)}</small></div><b>${pct}%</b><em>${count} ${ruPlural(count,'измерение','измерения','измерений')}<small class="rl-med">медиана ${medianOf(k)}</small></em>${go?'<i class="rl-go" aria-hidden="true">›</i>':''}</div>`;
+    return `<div class="range-legend-row${go?' rl-click':''}"${go?` data-k="${k}" role="button" tabindex="0" aria-label="${name}: показать дни"`:''}><span class="range-dot ${k}"></span><div class="range-legend-name">${name}<small>${hint}</small><small class="rl-mm">${minMaxOf(k)}</small></div><b>${pct}%</b><em>${count} ${ruPlural(count,'измерение','измерения','измерений')}${withDays?`<small class="rl-med">${medianOf(k)} медиана</small><small class="rl-med">${daysOf(k)} ${ruPlural(daysOf(k),'день','дня','дней')}</small>`:`<small class="rl-med">медиана ${medianOf(k)}</small>`}</em>${go?'<i class="rl-go" aria-hidden="true">›</i>':''}</div>`;
   };
   legend.innerHTML=row('low','Ниже цели',`меньше ${fmtMmol(IDEAL_LOW)}`,p.low,st.low)
    +row('in','В цели',`${fmtMmol(IDEAL_LOW)}–${fmtMmol(IDEAL_HIGH)} ммоль/л`,p.in,st.in)
@@ -4875,16 +4876,6 @@ function renderMealStats(sel){
   if(!a.days)html+=`<div class="ms-empty">В этом периоде нет ${k==='breakfast'?'завтраков':'ужинов'} с дозой от ${fmtDose(thr)} ед.</div>`;
   else{
    html+='<div class="ms-grid">'+tile(k,'before','До еды',a.before,p.before)+tile(k,'after','Через 2–6 ч',a.after,p.after)+'</div>';
-   if(a.before.n&&a.after.n){
-    const d=a.after.v-a.before.v;
-    let dcmp='';
-    if(p.before.n>=1&&p.after.n>=1){
-     const diff=Math.round(d*10)/10-(Math.round(p.after.v*10)/10-Math.round(p.before.v*10)/10);
-     const rd=Math.round(diff*10)/10;
-     dcmp=`<div class="ms-cmp">${rd>0?'▲ '+trendSigned(rd,1):rd<0?'▼ '+trendSigned(rd,1):'без изменений'} · было ${fmtMmol(p.before.v)} → ${fmtMmol(p.after.v)}</div>`;
-    }
-    html+=`<div class="ms-delta">Прирост после еды: <b>${Math.round(d*10)/10===0?'0':(d>0?'▲ ':'▼ ')+trendSigned(d,1)}</b></div>${dcmp}`;
-   }
   }
   html+='</div>';
  });
@@ -4946,7 +4937,7 @@ function renderNightMorning(sel){
  const cur=nightMorningsOf(ix,sel.start,sel.end);
  const prevStart=new Date(sel.start);prevStart.setDate(prevStart.getDate()-sel.days);
  const prev=nightMorningsOf(ix,prevStart,new Date(sel.start.getTime()-1));
- drawRangeDonut({host,legend,cmp,rows:cur.map(e=>e.morning),prev:prev.map(e=>e.morning),prevLabel:sel.days===1?'вчера':'в предыдущем периоде',numId:'nightDonutNum',countKey:'nightdonut',interactive:true,
+ drawRangeDonut({host,legend,cmp,rows:cur.map(e=>e.morning),prev:prev.map(e=>e.morning),prevLabel:sel.days===1?'вчера':'в предыдущем периоде',numId:'nightDonutNum',countKey:'nightdonut',interactive:true,withDays:true,
   message:cur.length?undefined:'За этот период нет утренних замеров (с 2:00 до 12:00).'});
  if(!legend._nmBound){ // строки легенды открывают утра выбранной группы
   legend._nmBound=true;
