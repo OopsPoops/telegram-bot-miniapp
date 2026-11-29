@@ -4875,14 +4875,15 @@ function renderMealStats(sel){
   if(!a.days)html+=`<div class="ms-empty">В этом периоде нет ${k==='breakfast'?'завтраков':'ужинов'} с дозой от ${fmtDose(thr)} ед.</div>`;
   else{
    html+='<div class="ms-grid">'+tile(k,'before','До еды',a.before,p.before)+tile(k,'after','Через 2–6 ч',a.after,p.after)+'</div>';
-   if(a.delta.n){
-    const d=a.delta.v,pd=p.delta;
+   if(a.before.n&&a.after.n){
+    const d=a.after.v-a.before.v;
     let dcmp='';
-    if(pd.n>=1&&pd.v!==null){
-     const diff=Math.round(d*10)/10-Math.round(pd.v*10)/10;
-     dcmp=`<div class="ms-cmp">${diff>0?'▲ '+trendSigned(diff,1):diff<0?'▼ '+trendSigned(diff,1):'без изменений'} · было ${trendSigned(pd.v,1)}</div>`;
+    if(p.before.n>=1&&p.after.n>=1){
+     const diff=Math.round(d*10)/10-(Math.round(p.after.v*10)/10-Math.round(p.before.v*10)/10);
+     const rd=Math.round(diff*10)/10;
+     dcmp=`<div class="ms-cmp">${rd>0?'▲ '+trendSigned(rd,1):rd<0?'▼ '+trendSigned(rd,1):'без изменений'} · было ${fmtMmol(p.before.v)} → ${fmtMmol(p.after.v)}</div>`;
     }
-    html+=`<div class="ms-delta">Прирост после еды: <b>${Math.round(d*10)/10===0?'0':(d>0?'▲ ':'▼ ')+trendSigned(d,1)}</b> <small>${byDays(a.delta.n)}</small></div>${dcmp}`;
+    html+=`<div class="ms-delta">Прирост после еды: <b>${Math.round(d*10)/10===0?'0':(d>0?'▲ ':'▼ ')+trendSigned(d,1)}</b></div>${dcmp}`;
    }
   }
   html+='</div>';
@@ -8237,11 +8238,13 @@ function render(data){
  if(sg.has_data){
   /* дни вне диапазона — парой; у старых сохранённых дайджестов нет days_with_high, их досчитаем по графику ниже */
   const daysHigh=typeof sg.days_with_high==='number'?String(sg.days_with_high):'<i id="dg-days-high" class="dg-pending">—</i>';
+  const daysAll=typeof sg.days_all_in_range==='number'?String(sg.days_all_in_range):'<i id="dg-days-all" class="dg-pending">—</i>';
   sugarInner+=tiles([
    tile('Средний',m1(sg.mean),'ммоль/л',delta(get(ch,'sugar','mean'))),
    tile('Медиана',m1(sg.median),'ммоль/л',delta(get(ch,'sugar','median'))),
    tile('Минимум / максимум',m1(sg.min)+' / '+m1(sg.max),''),
    tile('Разброс',m1(sg.sd),'ммоль/л',delta(get(ch,'sugar','sd')),'стандартное отклонение'+(sg.cv_pct!=null?' · '+Math.round(sg.cv_pct)+'%':'')),
+   tile('Дней целиком в диапазоне '+rng(low)+'–'+rng(high),daysAll,'дн.',delta(get(ch,'sugar','days_all_in_range'),{unit:'дн.'}),'весь сахар за день в цели · из '+st.period.days+' дн. месяца'),
    tile('Дней с сахаром ниже '+rng(low),String(sg.days_with_low),'дн.'),
    tile('Дней с сахаром выше '+rng(high),daysHigh,'дн.'),
    tile('Измерений',String(sg.n),'',delta(get(ch,'sugar','n')),sg.per_day_with_data==null?'':'в среднем '+fmtDose(sg.per_day_with_data)+' в день')
@@ -8335,6 +8338,14 @@ async function drawCharts(data){
  if(highEl){
   const hiLimit=Number(data.stats&&data.stats.target_range&&data.stats.target_range.high);
   highEl.textContent=Number.isFinite(hiLimit)?String(new Set(sugarRows.filter(row=>row.value>hiLimit).map(row=>row.dateKey)).size):'—';
+ }
+ const allEl=$('dg-days-all'); /* старый сохранённый дайджест: дни целиком в диапазоне считаем по измерениям месяца */
+ if(allEl){
+  const tr=data.stats&&data.stats.target_range,loLimit=Number(tr&&tr.low),hiLimit2=Number(tr&&tr.high);
+  if(Number.isFinite(loLimit)&&Number.isFinite(hiLimit2)){
+   const outDays=new Set(sugarRows.filter(row=>row.value<loLimit||row.value>hiLimit2).map(row=>row.dateKey));
+   allEl.textContent=String(new Set(sugarRows.map(row=>row.dateKey)).size-outDays.size);
+  }else allEl.textContent='—';
  }
  const insulinRows=all.filter(row=>row.type==='insulin'&&within(row,b));
  if($('dg-donut'))drawRangeDonut({host:$('dg-donut'),legend:$('dg-legend'),cmp:$('dg-compare'),rows:sugarRows,prev:prevRows,prevLabel:'в прошлом месяце',numId:'dgDonutNum',countKey:'dg-donut'});
