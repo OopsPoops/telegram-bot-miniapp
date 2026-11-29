@@ -4792,7 +4792,15 @@ function drawRangeDonut({host,legend,cmp,rows,prev=[],prevLabel='в предыд
   const num=document.getElementById(numId);if(num)countUp(num,countKey);
   const medianOf=key=>{const v=rows.filter(r=>rangeClass(r.value)===key).map(r=>r.value).sort((a,b)=>a-b);if(!v.length)return '—';const m=Math.floor(v.length/2);return fmtMmol(v.length%2?v[m]:(v[m-1]+v[m])/2);};
   const minMaxOf=key=>{const v=rows.filter(r=>rangeClass(r.value)===key).map(r=>r.value);return v.length?`мин ${fmtMmol(Math.min(...v))} · макс ${fmtMmol(Math.max(...v))}`:'мин — · макс —';};
-  const daysOf=key=>new Set(rows.filter(r=>rangeClass(r.value)===key).map(r=>r.dateKey)).size; // сколько разных дней дали значения этой группы
+  const daysOf=key=>{ // «ниже» и «выше»: дни, где было хотя бы одно такое значение; «в цели»: дни, где ВСЕ измерения за день в цели
+    if(key==='in'){
+      const byDay=new Map();
+      rows.forEach(r=>{byDay.set(r.dateKey,(byDay.get(r.dateKey)!==false)&&rangeClass(r.value)==='in');});
+      let n=0;byDay.forEach(ok=>{if(ok)n++;});
+      return n;
+    }
+    return new Set(rows.filter(r=>rangeClass(r.value)===key).map(r=>r.dateKey)).size;
+  };
   const row=(k,name,hint,pct,count)=>{
     const go=interactive&&count>0; // нажатие открывает дни группы (только на вкладке «Графики»)
     return `<div class="range-legend-row${go?' rl-click':''}"${go?` data-k="${k}" role="button" tabindex="0" aria-label="${name}: показать дни"`:''}><span class="range-dot ${k}"></span><div class="range-legend-name">${name}<small>${hint}</small><small class="rl-mm">${minMaxOf(k)}</small></div><b>${pct}%</b>${withDays?`<em class="rl-cols"><span class="rl-ln">${daysOf(k)} ${ruPlural(daysOf(k),'день','дня','дней')}</span><span class="rl-ln">${count} ${ruPlural(count,'измерение','измерения','измерений')}</span><span class="rl-ln">${medianOf(k)} медиана</span></em>`:`<em>${count} ${ruPlural(count,'измерение','измерения','измерений')}<small class="rl-med">медиана ${medianOf(k)}</small></em>`}${go?'<i class="rl-go" aria-hidden="true">›</i>':''}</div>`;
@@ -4867,7 +4875,7 @@ function renderMealStats(sel){
  const tile=(meal,part,label,a,p)=>{
   if(!a.n)return `<button type="button" class="ms-tile" disabled><div class="ms-lab">${label}</div><div class="ms-val">—</div><div class="ms-sub">нет данных</div></button>`;
   let cmp='';
-  if(p.n>=3&&p.v!==null){
+  if(p.n>=1&&p.v!==null){
    const diff=Math.round(a.v*10)/10-Math.round(p.v*10)/10;
    cmp=`<div class="ms-cmp">${diff>0?'▲ '+trendSigned(diff,1):diff<0?'▼ '+trendSigned(diff,1):'без изменений'} · было ${fmtMmol(p.v)}</div>`;
   }
