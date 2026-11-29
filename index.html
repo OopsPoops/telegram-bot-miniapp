@@ -576,7 +576,7 @@ html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .rc-nav:disabled{opacity:.3;cursor:default}
 .rc-wd,.rc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
 .rc-grid{grid-template-rows:repeat(6,40px);align-content:start}
-.range-total{margin:7px 0 0;text-align:center}
+.range-total{margin:8px 2px 2px;text-align:right}
 .range-total:not(:empty)::before{content:"Всего: "}
 .rc-wd span{font-size:11px;font-weight:700;color:var(--muted);padding:4px 0}
 .rc-d{height:40px;border:0;border-radius:12px;background:transparent;color:var(--text);font-size:14px;font-weight:650;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -604,7 +604,11 @@ html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .dose-split .donut-pct small{font-size:13px}
 .dose-split .donut-pct.long{font-size:21px}
 .dose-split .donut-pct.long small{font-size:11px}
-.dose-split .range-legend-row em{min-width:74px;font-weight:800;font-size:13px;color:var(--text);white-space:nowrap}
+.dose-split .range-legend-row em{width:82px;min-width:82px;text-align:left;font-weight:500;font-size:12px;color:var(--text);white-space:nowrap}
+.dose-split .range-compare{text-align:left}
+.dose-split .range-legend-row em .rl-med{font-weight:500}
+.range-legend-row em.rl-cols{width:82px;min-width:82px;text-align:left;white-space:nowrap}
+.rl-cols .rl-ln{display:block;font-size:11px;font-weight:500;line-height:1.3;color:var(--muted);font-variant-numeric:tabular-nums}
 .dose-split .range-compare b.warn{color:#c98417}
 .range-legend-row.rl-sub{margin-left:18px;padding-top:4px;padding-bottom:4px}
 .range-legend-row.rl-sub .range-dot{width:9px;height:9px}
@@ -1745,8 +1749,8 @@ button.st-ico:active{transform:scale(.88)}
 <button class="range-cal-btn" id="range-cal-btn" type="button" onclick="openRangeCalendar()" aria-label="Выбрать период в календаре" title="Календарь"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button>
 </div>
 <div id="range-donut" class="range-donut"></div>
-<div id="range-legend" class="range-legend"></div>
 <div class="toolbar-count range-total" id="range-count" role="status"></div>
+<div id="range-legend" class="range-legend"></div>
 <div id="range-compare" class="range-compare"></div>
 <div id="meal-stats" class="meal-stats"></div>
 </section>
@@ -4791,7 +4795,7 @@ function drawRangeDonut({host,legend,cmp,rows,prev=[],prevLabel='в предыд
   const daysOf=key=>new Set(rows.filter(r=>rangeClass(r.value)===key).map(r=>r.dateKey)).size; // сколько разных дней дали значения этой группы
   const row=(k,name,hint,pct,count)=>{
     const go=interactive&&count>0; // нажатие открывает дни группы (только на вкладке «Графики»)
-    return `<div class="range-legend-row${go?' rl-click':''}"${go?` data-k="${k}" role="button" tabindex="0" aria-label="${name}: показать дни"`:''}><span class="range-dot ${k}"></span><div class="range-legend-name">${name}<small>${hint}</small><small class="rl-mm">${minMaxOf(k)}</small></div><b>${pct}%</b><em>${count} ${ruPlural(count,'измерение','измерения','измерений')}${withDays?`<small class="rl-med">${medianOf(k)} медиана</small><small class="rl-med">${daysOf(k)} ${ruPlural(daysOf(k),'день','дня','дней')}</small>`:`<small class="rl-med">медиана ${medianOf(k)}</small>`}</em>${go?'<i class="rl-go" aria-hidden="true">›</i>':''}</div>`;
+    return `<div class="range-legend-row${go?' rl-click':''}"${go?` data-k="${k}" role="button" tabindex="0" aria-label="${name}: показать дни"`:''}><span class="range-dot ${k}"></span><div class="range-legend-name">${name}<small>${hint}</small><small class="rl-mm">${minMaxOf(k)}</small></div><b>${pct}%</b>${withDays?`<em class="rl-cols"><span class="rl-ln">${daysOf(k)} ${ruPlural(daysOf(k),'день','дня','дней')}</span><span class="rl-ln">${count} ${ruPlural(count,'измерение','измерения','измерений')}</span><span class="rl-ln">${medianOf(k)} медиана</span></em>`:`<em>${count} ${ruPlural(count,'измерение','измерения','измерений')}<small class="rl-med">медиана ${medianOf(k)}</small></em>`}${go?'<i class="rl-go" aria-hidden="true">›</i>':''}</div>`;
   };
   legend.innerHTML=row('low','Ниже цели',`меньше ${fmtMmol(IDEAL_LOW)}`,p.low,st.low)
    +row('in','В цели',`${fmtMmol(IDEAL_LOW)}–${fmtMmol(IDEAL_HIGH)} ммоль/л`,p.in,st.in)
