@@ -3764,9 +3764,11 @@ function requiredGraphHistoryDays(){
   return Math.min(365,rangeDaysSince(sel.start)+sel.days);
  }
  if(chart==='range'&&analyticsState.metric!=='sugar'){
-  return Math.min(365,rangeDaysSince(doseSelection().start));
+  const dsel=doseSelection();
+  return Math.min(365,rangeDaysSince(dsel.start)+dsel.days); // + предыдущий период для сравнения
  }
  const id={distribution:'distribution-period',daily:'daily-period',activity:'activity-period',range:analyticsState.metric==='sugar'?'range-period':'dose-period'}[chart];
+ if(chart==='range'&&id)return Math.min(365,(Number(document.getElementById(id)?.value)||14)*2); // период + такой же предыдущий для сравнения
  return id?(Number(document.getElementById(id)?.value)||14):DEFAULT_GRAPH_HISTORY_DAYS;
 }
 /* График «ЦД»: у сахара («range») и у инсулина / ночного («dose») раньше были два отдельных периода.
