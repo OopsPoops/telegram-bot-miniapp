@@ -609,6 +609,15 @@ html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .dose-split .range-legend-row em .rl-med{font-weight:500}
 .range-legend-row em.rl-cols{width:82px;min-width:82px;text-align:left;white-space:nowrap}
 .rl-cols .rl-ln{display:block;font-size:11px;font-weight:500;line-height:1.3;color:var(--muted);font-variant-numeric:tabular-nums}
+/* порядок предвыбранных блюд (Настройки → Еда → Порядок предвыбранных блюд) */
+.food-seg{display:flex;padding:3px;margin:2px 0 14px;border-radius:13px;background:rgba(120,120,128,.16)}
+.food-seg button{flex:1;appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;font-weight:600;font-size:14px;color:var(--text);padding:8px 0;border-radius:10px;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s,box-shadow .2s}
+.food-seg button.on{background:var(--st-card);box-shadow:0 1px 4px rgba(0,0,0,.16)}
+.food-ord{gap:4px}
+.food-mv{flex:none;width:38px;height:36px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:var(--st-blue);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.food-mv svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.food-mv:disabled{opacity:.25;cursor:default}
+.food-mv:active:not(:disabled){background:rgba(120,120,128,.18)}
 .dose-split .range-compare b.warn{color:#c98417}
 .range-legend-row.rl-sub{margin-left:18px;padding-top:4px;padding-bottom:4px}
 .range-legend-row.rl-sub .range-dot{width:9px;height:9px}
@@ -1930,6 +1939,9 @@ button.st-ico:active{transform:scale(.88)}
 <div class="st-row"><span class="st-t">Завтрак</span><span class="food-range"><input class="st-in" id="foodBreakfastStart" type="time" onchange="saveFoodTime('breakfast')" aria-label="Начало завтрака"><i>–</i><input class="st-in" id="foodBreakfastEnd" type="time" onchange="saveFoodTime('breakfast')" aria-label="Конец завтрака"></span></div>
 <div class="st-row"><span class="st-t">Ужин</span><span class="food-range"><input class="st-in" id="foodDinnerStart" type="time" onchange="saveFoodTime('dinner')" aria-label="Начало ужина"><i>–</i><input class="st-in" id="foodDinnerEnd" type="time" onchange="saveFoodTime('dinner')" aria-label="Конец ужина"></span></div>
 </div>
+<div class="st-card">
+<button class="st-row st-nav" type="button" onclick="foodOrderOpen()"><span class="st-t">Порядок предвыбранных блюд</span><svg class="st-chev"><use href="#i-chev"/></svg></button>
+</div>
 <div class="st-sec">Блюда</div>
 <div class="st-card">
 <div class="st-row"><input class="st-in food-new" id="foodNewTop" type="text" maxlength="40" autocomplete="off" placeholder="Новое блюдо" onfocus="foodInputFocus('foodNewTop')" onblur="foodInputBlur()" enterkeyhint="done" oninput="foodSuggest('foodNewTop')" onkeydown="if(event.key==='Enter'){event.preventDefault();foodDishAdd('foodNewTop');}" aria-label="Новое блюдо"><button class="food-plus" type="button" onclick="foodDishAdd('foodNewTop')" aria-label="Добавить блюдо"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
@@ -1940,6 +1952,17 @@ button.st-ico:active{transform:scale(.88)}
 </div>
 </div>
 <div class="toast st-toast" id="foodSettingsToast"></div>
+</div>
+
+<div class="st-page" data-p="foodorder">
+<div class="st-bar"><button class="st-back" type="button" onclick="stBack()" aria-label="Назад"><svg><use href="#i-back"/></svg></button><div class="st-title">Порядок блюд</div></div>
+<div class="food-seg" role="tablist" aria-label="Приём пищи">
+<button type="button" role="tab" data-p="breakfast" class="on" aria-selected="true" onclick="foodOrderPeriod('breakfast')">Завтрак</button>
+<button type="button" role="tab" data-p="dinner" aria-selected="false" onclick="foodOrderPeriod('dinner')">Ужин</button>
+</div>
+<div class="st-card" id="foodOrderList"></div>
+<div class="st-foot">Так предвыбранные блюда стоят в шторке «Что ешь?» после записи инсулина. Стрелками можно поставить блюдо выше или ниже. Порядок общий для завтрака и ужина: если блюдо выбрано на оба приёма, оно сдвинется на обоих.</div>
+<div class="toast st-toast" id="foodOrderToast"></div>
 </div>
 
 <div class="st-page" data-p="target">
@@ -3191,6 +3214,71 @@ function foodDishes(){
   if(item.selected)dish[period]=true;
  }));
  return [...map.values()];
+}
+/* ----- Порядок предвыбранных блюд: отдельная страница с вкладками «Завтрак» / «Ужин», стрелки ▲ ▼ ----- */
+let foodOrderNow='breakfast';
+const FOOD_UP='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 10l4.5-4.5 4.5 4.5"/></svg>';
+const FOOD_DOWN='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>';
+function foodOrderOpen(){
+ renderFoodOrder();
+ stOpen('foodorder');
+}
+function foodOrderPeriod(period){
+ foodOrderNow=period;
+ if(typeof selectionHaptic==='function')selectionHaptic();
+ renderFoodOrder();
+}
+function renderFoodOrder(){
+ const box=document.getElementById('foodOrderList');
+ if(!box)return;
+ document.querySelectorAll('.food-seg button').forEach(b=>{
+  const on=b.dataset.p===foodOrderNow;
+  b.classList.toggle('on',on);
+  b.setAttribute('aria-selected',String(on));
+ });
+ if(!foodSettings){box.innerHTML='<div class="food-empty">Загружаю…</div>';return;}
+ const items=foodSettings[foodOrderNow].items.filter(i=>i.selected);
+ box.innerHTML=items.length?items.map((item,i)=>
+  '<div class="st-row food-ord" data-k="'+escapeHtml(foodNorm(item.text))+'">'
+  +'<div class="st-t">'+escapeHtml(item.text)+'</div>'
+  +'<button class="food-mv" type="button" aria-label="Выше: '+escapeHtml(item.text)+'" onclick="foodMove(this,-1)"'+(i===0?' disabled':'')+'>'+FOOD_UP+'</button>'
+  +'<button class="food-mv" type="button" aria-label="Ниже: '+escapeHtml(item.text)+'" onclick="foodMove(this,1)"'+(i===items.length-1?' disabled':'')+'>'+FOOD_DOWN+'</button></div>'
+ ).join(''):'<div class="food-empty">Нет предвыбранных блюд. Отметь их кружками «з» и «у» в списке блюд.</div>';
+}
+/* Блюдо меняется местами с соседом в выбранном приёме пищи. Порядок общий (в таблице food одним списком),
+   поэтому те же два блюда меняются местами в списках обоих приёмов. */
+function foodMove(button,dir){
+ if(!foodSettings)return;
+ const key=button.closest('.food-ord').dataset.k;
+ const picked=foodSettings[foodOrderNow].items.filter(i=>i.selected);
+ const at=picked.findIndex(i=>foodNorm(i.text)===key),to=at+dir;
+ if(at<0||to<0||to>=picked.length)return;
+ const a=foodNorm(picked[at].text),b=foodNorm(picked[to].text),change={};
+ FOOD_BOTH.forEach(period=>{
+  const list=foodItems(period);
+  const ia=list.findIndex(i=>foodNorm(i.text)===a),ib=list.findIndex(i=>foodNorm(i.text)===b);
+  if(ia>=0&&ib>=0){const t=list[ia];list[ia]=list[ib];list[ib]=t;}
+  change[period]={items:list};
+  /* сразу показываем новый порядок, не дожидаясь сервера */
+  foodSettings[period].items=list.map(i=>({text:i.text,selected:i.selected}));
+ });
+ if(typeof selectionHaptic==='function')selectionHaptic();
+ renderFoodOrder();
+ saveFoodOrder(change);
+}
+async function saveFoodOrder(change){
+ const toast=document.getElementById('foodOrderToast');
+ setToast(toast,'');
+ try{
+  foodSettings=await api('food_settings_set',change);
+  renderFoodSettings();
+  renderFoodOrder();
+ }catch(error){
+  setToast(toast,'Не удалось сохранить: '+error.message,'error');
+  uiHaptic('error');
+  await loadFoodSettings();
+  renderFoodOrder();
+ }
 }
 const foodRowKey=el=>el.closest('.food-item').dataset.k;
 /* кружок «з» / «у»: предвыбор блюда на завтрак / ужин */
@@ -6860,7 +6948,7 @@ window.stOpen=function(name){
   if(typeof window.dgSettingsReset==='function')window.dgSettingsReset(name);
   stRefresh();
 };
-const ST_PARENT={};
+const ST_PARENT={foodorder:'food'};
 window.stBack=function(){const cur=document.querySelector('#screen-settings .st-page.active');stOpen((cur&&ST_PARENT[cur.dataset.p])||'root');};
 const sec=$('screen-settings');
 function edgeBack(get){
