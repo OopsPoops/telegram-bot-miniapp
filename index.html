@@ -651,6 +651,12 @@ body.chat-open .bottom-nav-wrap{display:none}
 .chat-send{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--st-blue,#0a84ff);color:#fff;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .chat-send svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .chat-send:disabled{opacity:.4}
+/* шапка чата («назад» и «Завершить») закреплена сверху, пока листаешь диалог */
+#screen-chat .doctor-head{position:sticky;top:calc(env(safe-area-inset-top,0px) + 42px);z-index:12;margin:0 0 6px;padding:6px 0 8px;background:linear-gradient(to bottom,var(--bg) 82%,transparent)}
+.chat-chip.ghost{background:rgba(127,127,127,.14);color:var(--text)}
+.chat-older{justify-content:center;margin:0 0 4px}
+.chat-custom{display:flex;gap:6px;align-items:center;margin-top:10px;white-space:normal}
+.chat-days-in{flex:1;min-width:0;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--input-bg);color:var(--text);font:inherit;font-size:16px;padding:0 12px;outline:none}
 .dose-split .range-compare b.warn{color:#c98417}
 .range-legend-row.rl-sub{margin-left:18px;padding-top:4px;padding-bottom:4px}
 .range-legend-row.rl-sub .range-dot{width:9px;height:9px}
@@ -1629,7 +1635,7 @@ button.st-ico:active{transform:scale(.88)}
 <div class="chat-bar">
 <div class="chat-sugg" id="chatSugg"></div>
 <div class="chat-row">
-<input class="chat-in" id="chatInput" type="text" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" placeholder="Например: когда был сахар 5,5" maxlength="300" aria-label="Вопрос по данным">
+<input class="chat-in" id="chatInput" type="text" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" placeholder="Сообщение" maxlength="300" aria-label="Вопрос по данным">
 <button class="chat-send" id="chatSend" type="button" onclick="chatSend()" aria-label="Отправить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
 </div>
 </div>
@@ -8858,47 +8864,67 @@ window.refreshDigest=function(){
 </script>
 <script>
 /* ===== Чат «Спросить»: вопросы по данным ===================================================
-   Вопрос уходит боту (chat_ask): Groq превращает его в запрос, числа считает бот по таблице.
+   Вопрос уходит боту (chat_ask): Groq превращает его в запрос, числа считает бот по таблице, Groq пишет текст ответа.
    Ответ приходит с готовыми днями: нажатие открывает окно дня с подсвеченными значениями.
-   Диалог закрывается сам через 5 минут без вопросов или кнопкой «Завершить»; история хранится на устройстве. */
+   Диалог закрывается сам через 5 минут без вопросов или кнопкой «Завершить».
+   История лежит в листе chat таблицы; подгружается по 10 диалогов. */
 (function(){
- const KEY='sema-chat-v1',IDLE_MS=5*60*1000,MAX_DIALOGS=30,SHOWN_ITEMS=6;
+ const IDLE_MS=5*60*1000,SHOWN_ITEMS=6,MAX_CUSTOM_DAYS=1500;
  const MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
  const WEEK=['вс','пн','вт','ср','чт','пт','сб'];
  const SUGGEST=['Когда был сахар ниже 3,9 за месяц','Средний сахар утром за неделю','Дни, когда весь сахар был в цели, за прошлый месяц','Средний сахар после завтрака'];
  const $=id=>document.getElementById(id);
  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const num=v=>String(Math.round(v*10)/10).replace('.',',');
- let store=load(),idleTimer=null,busy=false;
+ const plural=(n,one,few,many)=>{n=Math.abs(n)%100;const r=n%10;return n>10&&n<20?many:r===1?one:r>=2&&r<=4?few:many;};
+ let dialogs=[],hasMore=false,loaded=false,loading=false,busy=false,loadError='',idleTimer=null;
 
- function load(){
-  try{const data=JSON.parse(localStorage.getItem(KEY)||'null');if(data&&Array.isArray(data.dialogs))return data;}catch(e){}
-  return {dialogs:[]};
+ const lastTs=d=>d.last||Number(d.id)||0;
+ function prep(d){
+  const stamps=d.msgs.map(m=>m.ts||0);
+  d.last=stamps.length?Math.max.apply(null,stamps):Number(d.id)||0;
+  return d;
  }
- function save(){
-  for(;;){
-   try{localStorage.setItem(KEY,JSON.stringify(store));return;}
-   catch(e){if(store.dialogs.length<=1)return;store.dialogs.shift();} /* не хватило места — убираем самый старый диалог */
-  }
+ const openDialog=()=>{const d=dialogs[dialogs.length-1];return d&&!d.ended?d:null;};
+ function endDialog(d,by,at){
+  d.ended={by,at:at||Date.now()};
+  api('chat_end',{dialog:d.id,by,at:d.ended.at}).catch(()=>{});
  }
- const openDialog=()=>{const d=store.dialogs[store.dialogs.length-1];return d&&!d.ended?d:null;};
- function endDialog(d,by,at){d.ended={by,at:at||Date.now()};save();}
  function closeIfIdle(){
   const d=openDialog();
-  if(d&&Date.now()-d.last>=IDLE_MS){endDialog(d,'auto',d.last+IDLE_MS);return true;}
+  if(d&&Date.now()-lastTs(d)>=IDLE_MS){endDialog(d,'auto',lastTs(d)+IDLE_MS);return true;}
   return false;
  }
  function armIdle(){
   clearTimeout(idleTimer);
   const d=openDialog();
   if(!d)return;
-  idleTimer=setTimeout(()=>{if(closeIfIdle())render();else armIdle();},Math.max(1000,IDLE_MS-(Date.now()-d.last)+300));
+  idleTimer=setTimeout(()=>{if(closeIfIdle())render(true);else armIdle();},Math.max(1000,IDLE_MS-(Date.now()-lastTs(d))+300));
  }
  function newDialog(){
-  const d={id:Date.now(),last:Date.now(),ended:null,msgs:[]};
-  store.dialogs.push(d);
-  if(store.dialogs.length>MAX_DIALOGS)store.dialogs.splice(0,store.dialogs.length-MAX_DIALOGS);
+  const d={id:String(Date.now()),last:Date.now(),ended:null,msgs:[]};
+  dialogs.push(d);
   return d;
+ }
+
+ /* ---------- история из таблицы ---------- */
+ async function loadHistory(older){
+  if(loading)return;
+  loading=true;loadError='';render(true);
+  const before=document.documentElement.scrollHeight;
+  try{
+   const r=await api('chat_history',older&&dialogs.length?{before:dialogs[0].id,limit:10}:{limit:10});
+   const got=(r.dialogs||[]).map(prep);
+   if(older){dialogs=got.concat(dialogs);}
+   else{const fresh=dialogs.filter(d=>!got.some(g=>g.id===d.id));dialogs=got.concat(fresh);}
+   hasMore=!!r.has_more;
+  }catch(error){
+   loadError=error.message||'Не удалось загрузить историю.';
+  }
+  loading=false;loaded=true;
+  closeIfIdle();armIdle();
+  if(older){render(true);window.scrollTo(0,window.scrollY+(document.documentElement.scrollHeight-before));}
+  else render();
  }
 
  /* ---------- отрисовка ---------- */
@@ -8923,9 +8949,15 @@ window.refreshDigest=function(){
   let html='<div class="chat-msg b"><div>'+esc(r.text||'')+'</div>';
   if(r.days&&r.days.length){
    html+='<div class="chat-days">'+r.days.map((day,di)=>dayHtml(day,mi,di)).join('')+'</div>';
-   if(r.more)html+='<div class="chat-chips"><button class="chat-chip" type="button" data-act="more" data-m="'+mi+'">Показать ещё ('+(r.total-r.days.length)+')</button></div>';
+   if(r.more)html+='<div class="chat-chips"><button class="chat-chip" type="button" data-act="more" data-m="'+mi+'">Показать ещё ('+Math.max(0,(r.total||0)-r.days.length)+')</button></div>';
   }
-  if(r.chips&&r.chips.length&&!r.picked){
+  if(r.type==='clarify'&&!r.picked){
+   if(r.custom){
+    html+='<div class="chat-custom"><input class="chat-days-in" type="number" inputmode="numeric" min="1" max="'+MAX_CUSTOM_DAYS+'" placeholder="Сколько дней" aria-label="Количество дней" data-m="'+mi+'"><button class="chat-chip" type="button" data-act="customgo" data-m="'+mi+'">Показать</button><button class="chat-chip ghost" type="button" data-act="customno" data-m="'+mi+'">Отмена</button></div>';
+   }else{
+    html+='<div class="chat-chips">'+(r.chips||[]).map((chip,ci)=>'<button class="chat-chip" type="button" data-act="chip" data-m="'+mi+'" data-c="'+ci+'">'+esc(chip.label)+'</button>').join('')+'<button class="chat-chip" type="button" data-act="custom" data-m="'+mi+'">Свой период</button></div>';
+   }
+  }else if(r.chips&&r.chips.length&&!r.picked){
    html+='<div class="chat-chips">'+r.chips.map((chip,ci)=>'<button class="chat-chip" type="button" data-act="chip" data-m="'+mi+'" data-c="'+ci+'">'+esc(chip.label)+'</button>').join('')+'</div>';
   }
   if(r.echo)html+='<div class="chat-echo">Как я поняла: '+esc(r.echo)+'</div>';
@@ -8935,16 +8967,19 @@ window.refreshDigest=function(){
   const log=$('chatLog');
   if(!log)return;
   let html='';
-  store.dialogs.forEach((d,di)=>{
+  if(loading&&!dialogs.length)html+='<div class="chat-divider">Загружаю историю…</div>';
+  else if(hasMore)html+='<div class="chat-chips chat-older"><button class="chat-chip ghost" type="button" data-act="older">Показать ранее</button></div>';
+  if(loadError)html+='<div class="chat-divider">'+esc(loadError)+'</div>';
+  dialogs.forEach((d,di)=>{
    if(!d.msgs.length)return;
-   html+='<div class="chat-divider">'+esc(fmtStamp(d.msgs[0].ts))+'</div>';
+   html+='<div class="chat-divider">'+esc(fmtStamp(d.msgs[0].ts||Number(d.id)))+'</div>';
    d.msgs.forEach((m,mi)=>{
     html+=m.r==='u'?'<div class="chat-msg u">'+esc(m.text)+'</div>':botHtml(m,di+':'+mi);
    });
    if(d.ended)html+='<div class="chat-divider">Диалог завершён'+(d.ended.by==='auto'?' автоматически':'')+' · '+esc(fmtStamp(d.ended.at))+'</div>';
   });
   if(busy)html+='<div class="chat-msg b chat-typing">Считаю…</div>';
-  if(!html)html='<div class="chat-empty">Спроси про сахар, инсулин, ночную дозу или блюда. Отвечаю только по данным.</div>';
+  if(!dialogs.some(d=>d.msgs.length)&&!loading)html+='<div class="chat-empty">Спроси про сахар, инсулин, ночную дозу или блюда. Отвечаю только по данным.</div>';
   log.innerHTML=html;
   const open=openDialog();
   $('chatEndBtn').hidden=!(open&&open.msgs.length);
@@ -8955,7 +8990,7 @@ window.refreshDigest=function(){
   sugg.innerHTML=showSugg?SUGGEST.map(text=>'<button class="chat-chip" type="button" data-act="sugg">'+esc(text)+'</button>').join(''):'';
   if(!keepScroll)requestAnimationFrame(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}));
  }
- const locate=ref=>{const p=String(ref).split(':');const d=store.dialogs[+p[0]];return d?{d,m:d.msgs[+p[1]]}:null;};
+ const locate=ref=>{const p=String(ref).split(':');const d=dialogs[+p[0]];return d?{d,m:d.msgs[+p[1]]}:null;};
 
  /* ---------- диалог ---------- */
  function history(d){
@@ -8972,18 +9007,18 @@ window.refreshDigest=function(){
   const d=openDialog()||newDialog();
   d.msgs.push({r:'u',text,ts:Date.now()});
   d.last=Date.now();
-  save();
   busy=true;render();
   let res;
   try{
-   res=await api(action,Object.assign({},payload,action==='chat_ask'?{question:text,history:history(d)}:{}));
+   const extra=action==='chat_ask'?{question:text,history:history(d)}:{label:text};
+   res=await api(action,Object.assign({dialog:d.id},payload,extra));
   }catch(error){
    res={type:'error',text:error.message||'Не удалось получить ответ.'};
   }
   busy=false;
   d.msgs.push({r:'b',ts:Date.now(),res});
   d.last=Date.now();
-  save();armIdle();render();
+  armIdle();render();
  }
  window.chatSend=function(){
   const input=$('chatInput'),text=input.value.trim();
@@ -9007,7 +9042,7 @@ window.refreshDigest=function(){
    r.days=r.days.concat(next.days||[]);
    r.more=next.more;r.total=next.total;
    found.d.last=Date.now();
-   save();armIdle();render(true);
+   armIdle();render(true);
   }catch(error){
    r.text=(r.text||'')+' ('+(error.message||'не удалось загрузить ещё')+')';
    render(true);
@@ -9020,6 +9055,19 @@ window.refreshDigest=function(){
   if(!chip)return;
   found.m.res.picked=chip.label;
   run(chip.label,'chat_run',{query:chip.query});
+ }
+ function customGo(ref){
+  const found=locate(ref);
+  if(!found||!found.m||busy)return;
+  const input=$('chatLog').querySelector('.chat-days-in');
+  const days=Math.round(Number(input&&input.value));
+  if(!(days>=1&&days<=MAX_CUSTOM_DAYS)){
+   if(input){input.value='';input.placeholder='От 1 до '+MAX_CUSTOM_DAYS;input.focus();}
+   return;
+  }
+  const r=found.m.res;
+  r.picked=days+' дн.';
+  run(days+' '+plural(days,'день','дня','дней'),'chat_run',{query:Object.assign({},r.query,{period:{days}})});
  }
  function openDay(ref,di){
   const found=locate(ref);
@@ -9039,10 +9087,18 @@ window.refreshDigest=function(){
   if(act==='day')openDay(el.dataset.m,+el.dataset.d);
   else if(act==='more')more(el.dataset.m);
   else if(act==='chip')pickChip(el.dataset.m,+el.dataset.c);
+  else if(act==='older')loadHistory(true);
+  else if(act==='custom'||act==='customno'){
+   const found=locate(el.dataset.m);
+   if(found&&found.m){found.m.res.custom=act==='custom';render(true);if(act==='custom')setTimeout(()=>{const i=$('chatLog').querySelector('.chat-days-in');if(i)i.focus();},60);}
+  }
+  else if(act==='customgo')customGo(el.dataset.m);
   else if(act==='sugg'){$('chatInput').value=el.textContent;window.chatSend();}
  });
  document.addEventListener('keydown',event=>{
-  if(event.key==='Enter'&&event.target&&event.target.id==='chatInput'){event.preventDefault();window.chatSend();}
+  if(event.key!=='Enter'||!event.target)return;
+  if(event.target.id==='chatInput'){event.preventDefault();window.chatSend();}
+  else if(event.target.classList&&event.target.classList.contains('chat-days-in')){event.preventDefault();customGo(event.target.dataset.m);}
  });
 
  /* ---------- вход и выход ---------- */
@@ -9052,6 +9108,7 @@ window.refreshDigest=function(){
   document.querySelectorAll('.screen').forEach(screen=>screen.classList.toggle('active',screen.id==='screen-chat'));
   document.body.classList.add('chat-open');
   armIdle();render();
+  if(!loaded)loadHistory(false);
  };
  window.closeChat=function(){
   if(typeof hideKeyboard==='function')hideKeyboard();
