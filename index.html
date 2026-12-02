@@ -618,6 +618,39 @@ html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .food-mv svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .food-mv:disabled{opacity:.25;cursor:default}
 .food-mv:active:not(:disabled){background:rgba(120,120,128,.18)}
+/* ===== Чат «Спросить» ===== */
+body.chat-open .bottom-nav-wrap{display:none}
+.chat-end{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--st-blue,#0a84ff);font:inherit;font-weight:600;font-size:14px;padding:8px 4px;cursor:pointer;margin-left:auto;-webkit-tap-highlight-color:transparent}
+.chat-end[hidden]{display:none}
+.chat-log{display:flex;flex-direction:column;gap:8px;padding:6px 0 150px}
+.chat-msg{max-width:88%;padding:10px 13px;border-radius:18px;font-size:15px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}
+.chat-msg.u{align-self:flex-end;background:var(--st-blue,#0a84ff);color:#fff;border-bottom-right-radius:6px}
+.chat-msg.b{align-self:flex-start;width:92%;max-width:92%;background:var(--card);box-shadow:inset 0 0 0 1px rgba(127,127,127,.16);border-bottom-left-radius:6px}
+.chat-typing{width:auto!important;color:var(--muted)}
+.chat-echo{font-size:11.5px;color:var(--muted);margin-top:8px;white-space:normal}
+.chat-days{display:flex;flex-direction:column;gap:6px;margin-top:10px;white-space:normal}
+.chat-day{appearance:none;-webkit-appearance:none;border:0;font:inherit;text-align:left;display:block;width:100%;padding:9px 11px;border-radius:12px;background:rgba(127,127,127,.1);color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.chat-day:active{transform:scale(.985)}
+.cd-date{font-weight:700;font-size:14px}
+.cd-vals{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:3px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cd-vals i{font-style:normal}
+.cd-vals b{color:var(--text);font-weight:700}
+.cd-note{font-size:12px;color:var(--muted);margin-top:3px}
+.chat-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;white-space:normal}
+.chat-chip{appearance:none;-webkit-appearance:none;border:0;font:inherit;font-weight:600;font-size:13.5px;line-height:1.25;text-align:left;padding:8px 13px;border-radius:16px;background:rgba(10,132,255,.12);color:var(--st-blue,#0a84ff);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.chat-divider{align-self:center;font-size:11.5px;font-weight:600;color:var(--muted);margin:12px 0 2px;text-align:center}
+.chat-empty{margin:40px 12px;text-align:center;color:var(--muted);font-size:14px;line-height:1.4}
+.chat-bar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 72%,transparent)}
+.chat-bar>*{max-width:496px;margin-left:auto;margin-right:auto}
+.chat-sugg{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.chat-sugg::-webkit-scrollbar{display:none}
+.chat-sugg[hidden]{display:none}
+.chat-sugg .chat-chip{flex:none;white-space:nowrap}
+.chat-row{display:flex;gap:8px;align-items:center}
+.chat-in{flex:1;min-width:0;height:46px;border-radius:23px;border:1px solid var(--line);background:var(--input-bg);color:var(--text);font:inherit;font-size:16px;padding:0 16px;outline:none}
+.chat-send{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--st-blue,#0a84ff);color:#fff;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.chat-send svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.chat-send:disabled{opacity:.4}
 .dose-split .range-compare b.warn{color:#c98417}
 .range-legend-row.rl-sub{margin-left:18px;padding-top:4px;padding-bottom:4px}
 .range-legend-row.rl-sub .range-dot{width:9px;height:9px}
@@ -1578,12 +1611,28 @@ button.st-ico:active{transform:scale(.88)}
 <button class="quick-button quick-chip c-orange q-yest" onclick="openRangeCalendar('day')"><span class="quick-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="quick-label">Календарь</span></button>
 <button class="quick-button quick-chip c-blue q-search" onclick="openFoodSearch()"><span class="quick-icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></span><span class="quick-label">Поиск блюд</span></button>
 <button class="quick-button quick-chip c-violet" onclick="openAction('week')"><span class="quick-icon"><svg viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M8 17v-3M13 17V7M18 17v-6"/></svg></span><span class="quick-label">Среднее за неделю</span></button>
-<button class="quick-button quick-chip c-teal" onclick="openAction('month')"><span class="quick-icon"><svg viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M7 15l3-4 3 3 5-7"/></svg></span><span class="quick-label">Среднее за месяц</span></button>
+<button class="quick-button quick-chip c-teal q-chat" onclick="openChat()"><span class="quick-icon"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/><path d="M9 10.5h6M9 14h3.5"/></svg></span><span class="quick-label">Спросить</span></button>
 <button class="quick-button quick-chip c-green" onclick="openAction('excel')"><span class="quick-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg></span><span class="quick-label">Excel</span></button>
 <button class="quick-button quick-chip c-slate" onclick="openAction('memory')"><span class="quick-icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="quick-label">Память</span></button>
 <button class="quick-button quick-chip c-azure q-digest" onclick="openDigest()"><span class="quick-icon"><svg viewBox="0 0 24 24"><path d="M12 4l1.7 4.6L18.5 10l-4.8 1.7L12 16l-1.7-4.3L5.5 10l4.8-1.4z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></span><span class="quick-label">AI дайджест</span></button>
 <button class="quick-button quick-chip c-rose q-doctor" onclick="openDoctor()"><span class="quick-icon"><svg viewBox="0 0 24 24"><path d="M19.5 13.6c1.4-1.4 2.8-3.1 2.8-5.3A5.3 5.3 0 0 0 16.9 3c-1.7 0-2.9.5-4.4 1.9C10.9 3.5 9.8 3 8.1 3A5.3 5.3 0 0 0 2.7 8.3c0 2.2 1.4 3.9 2.8 5.3l7 7z"/><path d="M3.5 12h5l1-1.8 2.6 5 1.4-3.2h7.5"/></svg></span><span class="quick-label">К врачу</span></button>
 </section>
+</section>
+<!-- === ЭКРАН «СПРОСИТЬ» (вопросы по данным) === -->
+<section class="screen" id="screen-chat">
+<div class="doctor-head">
+<button class="doctor-back" type="button" onclick="closeChat()" aria-label="Назад">‹</button>
+<div class="doctor-head-copy"><div class="page-heading" style="margin:0">Спросить</div></div>
+<button class="chat-end" id="chatEndBtn" type="button" onclick="chatEnd()" hidden>Завершить</button>
+</div>
+<div class="chat-log" id="chatLog" role="log" aria-live="polite"></div>
+<div class="chat-bar">
+<div class="chat-sugg" id="chatSugg"></div>
+<div class="chat-row">
+<input class="chat-in" id="chatInput" type="text" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" placeholder="Например: когда был сахар 5,5" maxlength="300" aria-label="Вопрос по данным">
+<button class="chat-send" id="chatSend" type="button" onclick="chatSend()" aria-label="Отправить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
+</div>
+</div>
 </section>
 <!-- === ЭКРАН «К ВРАЧУ» === -->
 <section class="screen" id="screen-doctor">
@@ -7795,7 +7844,7 @@ window.openDayHighlight=function(items,opts){
 };
 
 /* Окно дней для плиток «сахар до / после еды»: выделены доза и сахар, из которых собрано среднее (it.marks: 's:время' / 'i:время') */
-window.openDayMarks=function(items,opts){
+window.openDayMarks=function(items,opts,startAt){
  if(!items||!items.length||!opts)return;
  const n=items.length;
  const specs=items.map((it,i)=>()=>{
@@ -7805,7 +7854,7 @@ window.openDayMarks=function(items,opts){
   return {name:d.name,sub:d.name.toLowerCase()===d.wd?dm:dm+' · '+d.wd,sugars:it.sugars||[],shots:it.shots||[],night:it.night||null,sumHtml:'',hlSet:it.marks||new Set(),
    note:'<div class="dp-hl hl-nt"><i></i><b>'+escapeHtml(opts.title)+'</b>'+(n>1?'<em style="margin-left:auto">день '+(i+1)+' из '+n+'</em>':'')+'</div>'};
  });
- dpOpen(specs,n-1,{noWrap:true});
+ dpOpen(specs,Number.isInteger(startAt)&&startAt>=0&&startAt<n?startAt:n-1,{noWrap:true});
 };
 
 /* Окно дней из бублика «утренний сахар» (ЦД → Ночной): сверху строка «вечер → доза → утро», утреннее значение выделено цветом группы */
@@ -8804,6 +8853,216 @@ window.refreshDigest=function(){
   if(e.key!=='Escape')return;
   const el=$('foodSearchBackdrop');
   if(el&&el.classList.contains('visible')&&!$('dayPopup'))closeFoodSearch();
+ });
+})();
+</script>
+<script>
+/* ===== Чат «Спросить»: вопросы по данным ===================================================
+   Вопрос уходит боту (chat_ask): Groq превращает его в запрос, числа считает бот по таблице.
+   Ответ приходит с готовыми днями: нажатие открывает окно дня с подсвеченными значениями.
+   Диалог закрывается сам через 5 минут без вопросов или кнопкой «Завершить»; история хранится на устройстве. */
+(function(){
+ const KEY='sema-chat-v1',IDLE_MS=5*60*1000,MAX_DIALOGS=30,SHOWN_ITEMS=6;
+ const MONTHS=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+ const WEEK=['вс','пн','вт','ср','чт','пт','сб'];
+ const SUGGEST=['Когда был сахар ниже 3,9 за месяц','Средний сахар утром за неделю','Дни, когда весь сахар был в цели, за прошлый месяц','Средний сахар после завтрака'];
+ const $=id=>document.getElementById(id);
+ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const num=v=>String(Math.round(v*10)/10).replace('.',',');
+ let store=load(),idleTimer=null,busy=false;
+
+ function load(){
+  try{const data=JSON.parse(localStorage.getItem(KEY)||'null');if(data&&Array.isArray(data.dialogs))return data;}catch(e){}
+  return {dialogs:[]};
+ }
+ function save(){
+  for(;;){
+   try{localStorage.setItem(KEY,JSON.stringify(store));return;}
+   catch(e){if(store.dialogs.length<=1)return;store.dialogs.shift();} /* не хватило места — убираем самый старый диалог */
+  }
+ }
+ const openDialog=()=>{const d=store.dialogs[store.dialogs.length-1];return d&&!d.ended?d:null;};
+ function endDialog(d,by,at){d.ended={by,at:at||Date.now()};save();}
+ function closeIfIdle(){
+  const d=openDialog();
+  if(d&&Date.now()-d.last>=IDLE_MS){endDialog(d,'auto',d.last+IDLE_MS);return true;}
+  return false;
+ }
+ function armIdle(){
+  clearTimeout(idleTimer);
+  const d=openDialog();
+  if(!d)return;
+  idleTimer=setTimeout(()=>{if(closeIfIdle())render();else armIdle();},Math.max(1000,IDLE_MS-(Date.now()-d.last)+300));
+ }
+ function newDialog(){
+  const d={id:Date.now(),last:Date.now(),ended:null,msgs:[]};
+  store.dialogs.push(d);
+  if(store.dialogs.length>MAX_DIALOGS)store.dialogs.splice(0,store.dialogs.length-MAX_DIALOGS);
+  return d;
+ }
+
+ /* ---------- отрисовка ---------- */
+ const fmtStamp=ts=>{const d=new Date(ts);return d.getDate()+' '+MONTHS[d.getMonth()]+', '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+ function keyDate(key){const p=key.split('-').map(Number);return new Date(p[0],p[1]-1,p[2],12);}
+ function dayLabel(key){
+  const d=keyDate(key),now=new Date();
+  return d.getDate()+' '+MONTHS[d.getMonth()]+(d.getFullYear()!==now.getFullYear()?' '+d.getFullYear():'')+', '+WEEK[d.getDay()];
+ }
+ function itemHtml(it){
+  if(it.k==='n')return '<span><b>'+num(it.v)+' ед.</b> ночная</span>';
+  const value=it.k==='i'?num(it.v)+' ед.':num(it.v);
+  return '<span>'+(it.tag?esc(it.tag)+' ':'')+'<i>'+esc(it.t)+'</i> <b>'+value+'</b></span>';
+ }
+ function dayHtml(day,mi,di){
+  const items=day.items||[],shown=items.slice(0,SHOWN_ITEMS).map(itemHtml).join('');
+  const rest=items.length>SHOWN_ITEMS?'<span>+'+(items.length-SHOWN_ITEMS)+'</span>':'';
+  return '<button class="chat-day" type="button" data-act="day" data-m="'+mi+'" data-d="'+di+'"><div class="cd-date">'+esc(dayLabel(day.key))+'</div><div class="cd-vals">'+shown+rest+'</div>'+(day.note?'<div class="cd-note">'+esc(day.note)+'</div>':'')+'</button>';
+ }
+ function botHtml(m,mi){
+  const r=m.res||{};
+  let html='<div class="chat-msg b"><div>'+esc(r.text||'')+'</div>';
+  if(r.days&&r.days.length){
+   html+='<div class="chat-days">'+r.days.map((day,di)=>dayHtml(day,mi,di)).join('')+'</div>';
+   if(r.more)html+='<div class="chat-chips"><button class="chat-chip" type="button" data-act="more" data-m="'+mi+'">Показать ещё ('+(r.total-r.days.length)+')</button></div>';
+  }
+  if(r.chips&&r.chips.length&&!r.picked){
+   html+='<div class="chat-chips">'+r.chips.map((chip,ci)=>'<button class="chat-chip" type="button" data-act="chip" data-m="'+mi+'" data-c="'+ci+'">'+esc(chip.label)+'</button>').join('')+'</div>';
+  }
+  if(r.echo)html+='<div class="chat-echo">Как я поняла: '+esc(r.echo)+'</div>';
+  return html+'</div>';
+ }
+ function render(keepScroll){
+  const log=$('chatLog');
+  if(!log)return;
+  let html='';
+  store.dialogs.forEach((d,di)=>{
+   if(!d.msgs.length)return;
+   html+='<div class="chat-divider">'+esc(fmtStamp(d.msgs[0].ts))+'</div>';
+   d.msgs.forEach((m,mi)=>{
+    html+=m.r==='u'?'<div class="chat-msg u">'+esc(m.text)+'</div>':botHtml(m,di+':'+mi);
+   });
+   if(d.ended)html+='<div class="chat-divider">Диалог завершён'+(d.ended.by==='auto'?' автоматически':'')+' · '+esc(fmtStamp(d.ended.at))+'</div>';
+  });
+  if(busy)html+='<div class="chat-msg b chat-typing">Считаю…</div>';
+  if(!html)html='<div class="chat-empty">Спроси про сахар, инсулин, ночную дозу или блюда. Отвечаю только по данным.</div>';
+  log.innerHTML=html;
+  const open=openDialog();
+  $('chatEndBtn').hidden=!(open&&open.msgs.length);
+  $('chatSend').disabled=busy;
+  const sugg=$('chatSugg');
+  const showSugg=!busy&&!(open&&open.msgs.length);
+  sugg.hidden=!showSugg;
+  sugg.innerHTML=showSugg?SUGGEST.map(text=>'<button class="chat-chip" type="button" data-act="sugg">'+esc(text)+'</button>').join(''):'';
+  if(!keepScroll)requestAnimationFrame(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}));
+ }
+ const locate=ref=>{const p=String(ref).split(':');const d=store.dialogs[+p[0]];return d?{d,m:d.msgs[+p[1]]}:null;};
+
+ /* ---------- диалог ---------- */
+ function history(d){
+  const out=[];
+  for(let i=0;i<d.msgs.length-1;i++){
+   const a=d.msgs[i],b=d.msgs[i+1];
+   if(a.r==='u'&&b.r==='b'&&b.res&&b.res.query&&b.res.type!=='clarify')out.push({q:a.text,query:b.res.query});
+  }
+  return out.slice(-3); /* модели хватает последних трёх вопросов с их запросами */
+ }
+ async function run(text,action,payload){
+  if(busy)return;
+  closeIfIdle();
+  const d=openDialog()||newDialog();
+  d.msgs.push({r:'u',text,ts:Date.now()});
+  d.last=Date.now();
+  save();
+  busy=true;render();
+  let res;
+  try{
+   res=await api(action,Object.assign({},payload,action==='chat_ask'?{question:text,history:history(d)}:{}));
+  }catch(error){
+   res={type:'error',text:error.message||'Не удалось получить ответ.'};
+  }
+  busy=false;
+  d.msgs.push({r:'b',ts:Date.now(),res});
+  d.last=Date.now();
+  save();armIdle();render();
+ }
+ window.chatSend=function(){
+  const input=$('chatInput'),text=input.value.trim();
+  if(!text||busy)return;
+  input.value='';
+  run(text,'chat_ask',{});
+ };
+ window.chatEnd=function(){
+  const d=openDialog();
+  if(!d)return;
+  clearTimeout(idleTimer);
+  endDialog(d,'user');
+  render();
+ };
+ async function more(ref){
+  const found=locate(ref);
+  if(!found||!found.m||busy)return;
+  const r=found.m.res;
+  try{
+   const next=await api('chat_run',{query:r.query,offset:r.days.length});
+   r.days=r.days.concat(next.days||[]);
+   r.more=next.more;r.total=next.total;
+   found.d.last=Date.now();
+   save();armIdle();render(true);
+  }catch(error){
+   r.text=(r.text||'')+' ('+(error.message||'не удалось загрузить ещё')+')';
+   render(true);
+  }
+ }
+ function pickChip(ref,ci){
+  const found=locate(ref);
+  if(!found||!found.m||busy)return;
+  const chip=found.m.res.chips[ci];
+  if(!chip)return;
+  found.m.res.picked=chip.label;
+  run(chip.label,'chat_run',{query:chip.query});
+ }
+ function openDay(ref,di){
+  const found=locate(ref);
+  if(!found||!found.m||typeof window.openDayMarks!=='function')return;
+  const r=found.m.res,today=new Date();today.setHours(12,0,0,0);
+  const items=r.days.map(day=>({
+   off:Math.min(0,Math.round((keyDate(day.key)-today)/864e5)),
+   sugars:day.sugars||[],shots:day.shots||[],night:day.night||null,
+   marks:new Set(day.marks||[])
+  }));
+  window.openDayMarks(items,{title:r.title||'Ответ',hint:''},di);
+ }
+ document.addEventListener('click',event=>{
+  const el=event.target.closest('#screen-chat [data-act]');
+  if(!el)return;
+  const act=el.dataset.act;
+  if(act==='day')openDay(el.dataset.m,+el.dataset.d);
+  else if(act==='more')more(el.dataset.m);
+  else if(act==='chip')pickChip(el.dataset.m,+el.dataset.c);
+  else if(act==='sugg'){$('chatInput').value=el.textContent;window.chatSend();}
+ });
+ document.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&event.target&&event.target.id==='chatInput'){event.preventDefault();window.chatSend();}
+ });
+
+ /* ---------- вход и выход ---------- */
+ window.openChat=function(){
+  if(typeof hideKeyboard==='function')hideKeyboard();
+  closeIfIdle();
+  document.querySelectorAll('.screen').forEach(screen=>screen.classList.toggle('active',screen.id==='screen-chat'));
+  document.body.classList.add('chat-open');
+  armIdle();render();
+ };
+ window.closeChat=function(){
+  if(typeof hideKeyboard==='function')hideKeyboard();
+  window.switchTab('home');
+ };
+ const baseSwitch=window.switchTab;
+ if(typeof baseSwitch==='function'){
+  window.switchTab=function(){document.body.classList.remove('chat-open');return baseSwitch.apply(this,arguments);};
+ }
+ document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&closeIfIdle()&&$('screen-chat')&&$('screen-chat').classList.contains('active'))render(true);
  });
 })();
 </script>
