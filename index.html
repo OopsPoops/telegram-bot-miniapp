@@ -622,10 +622,13 @@ html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 #screen-chat{--chat-accent:var(--blue);--chat-ink:#fff;--chat-soft:rgba(82,103,232,.14)}
 :root[data-tg-theme] #screen-chat{--chat-accent:var(--tg-accent);--chat-ink:var(--tg-accent-ink,#fff);--chat-soft:var(--tg-accent-soft,rgba(120,120,130,.18))}
 .chat-sugg.away{display:none}
+.chat-copy{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;font-weight:600;padding:2px 6px;margin-top:-5px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.chat-copy.u{align-self:flex-end}
+.chat-copy.b{align-self:flex-start}
 body.chat-open .bottom-nav-wrap{display:none}
 .chat-end{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:var(--chat-accent);font:inherit;font-weight:600;font-size:14px;padding:8px 4px;cursor:pointer;margin-left:auto;-webkit-tap-highlight-color:transparent}
 .chat-end[hidden]{display:none}
-.chat-log{display:flex;flex-direction:column;gap:8px;padding:6px 0 150px}
+.chat-log{display:flex;flex-direction:column;gap:8px;padding:6px 0 180px}
 .chat-msg{max-width:88%;padding:10px 13px;border-radius:18px;font-size:15px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}
 .chat-msg.u{align-self:flex-end;background:var(--chat-accent);color:var(--chat-ink);border-bottom-right-radius:6px}
 .chat-msg.b{align-self:flex-start;width:92%;max-width:92%;background:var(--card);box-shadow:inset 0 0 0 1px rgba(127,127,127,.16);border-bottom-left-radius:6px}
@@ -649,8 +652,9 @@ body.chat-open .bottom-nav-wrap{display:none}
 .chat-sugg::-webkit-scrollbar{display:none}
 .chat-sugg[hidden]{display:none}
 .chat-sugg .chat-chip{flex:none;white-space:nowrap}
-.chat-row{display:flex;gap:8px;align-items:center}
-.chat-in{flex:1;min-width:0;height:46px;border-radius:23px;border:1px solid var(--line);background:var(--input-bg);color:var(--input-text);-webkit-text-fill-color:var(--input-text);caret-color:var(--input-text);font:inherit;font-size:16px;padding:0 16px;outline:none}
+.chat-row{display:flex;gap:8px;align-items:flex-end}
+.chat-in{flex:1;min-width:0;display:block;box-sizing:border-box;height:46px;max-height:112px;line-height:22px;resize:none;overflow-y:auto;border-radius:23px;border:1px solid var(--line);background:var(--input-bg);color:var(--input-text);-webkit-text-fill-color:var(--input-text);caret-color:var(--input-text);font:inherit;font-size:16px;line-height:22px;padding:11px 16px;outline:none;scrollbar-width:none}
+.chat-in::-webkit-scrollbar{display:none}
 .chat-in::placeholder{color:var(--muted);-webkit-text-fill-color:var(--muted)}
 .chat-send{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--chat-accent);color:var(--chat-ink);display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .chat-send svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -782,6 +786,9 @@ body.chat-open .bottom-nav-wrap{display:none}
 .doctor-backdrop{align-items:center;padding:calc(env(safe-area-inset-top) + 14px) 14px 14px}
 .doctor-backdrop .modal{max-height:calc(100dvh - env(safe-area-inset-top) - 28px);overflow-y:auto;padding:16px 16px 14px}
 .doctor-backdrop .modal-top{margin-bottom:10px}
+/* клавиатура открыта: окно прижато к верху видимой области и прокручивается внутри себя */
+.doctor-backdrop.kb{align-items:flex-start;padding-top:8px;overscroll-behavior:contain}
+.doctor-backdrop.kb .modal{max-height:calc(var(--vvh,100dvh) - 16px)}
 .doctor-backdrop .modal-icon{width:38px;height:38px;font-size:19px}
 .doctor-backdrop .modal-title{font-size:19px}
 .doctor-form{display:flex;flex-direction:column;gap:8px}
@@ -1641,7 +1648,7 @@ button.st-ico:active{transform:scale(.88)}
 <div class="chat-bar">
 <div class="chat-sugg" id="chatSugg"></div>
 <div class="chat-row">
-<input class="chat-in" id="chatInput" type="text" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" placeholder="Сообщение" maxlength="300" aria-label="Вопрос по данным">
+<textarea class="chat-in" id="chatInput" rows="1" enterkeyhint="send" autocomplete="off" autocapitalize="sentences" placeholder="Сообщение" maxlength="300" aria-label="Вопрос по данным"></textarea>
 <button class="chat-send" id="chatSend" type="button" onclick="chatSend()" aria-label="Отправить"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5"/></svg></button>
 </div>
 </div>
@@ -2201,8 +2208,8 @@ button.st-ico:active{transform:scale(.88)}
 </div>
 <div class="doctor-form-group">Полоски и иглы, уп.</div>
 <div class="doctor-form-row">
-<div class="doctor-field"><span>Полоски</span><div class="wheel" id="wheelTests"></div></div>
-<div class="doctor-field"><span>Иглы</span><div class="wheel" id="wheelNeedles"></div></div>
+<div class="doctor-field"><span>Полоски<br>(Сателлит Экспресс)</span><div class="wheel" id="wheelTests"></div></div>
+<div class="doctor-field"><span>Иглы<br>(0,4 мм)</span><div class="wheel" id="wheelNeedles"></div></div>
 </div>
 <label class="doctor-field"><span>Комментарий</span><input class="value-input doctor-comment" id="docComment" type="text" maxlength="200" placeholder="Необязательно" autocomplete="off" enterkeyhint="done"></label>
 <div class="toast" id="doctorToast"></div>
@@ -5537,8 +5544,8 @@ function doctorPageHtml(visit,dose,current,isNew){
   +'<div class="doctor-th"><span class="doctor-ico night">🌙</span><small class="doctor-drug">РинГлар</small>Ночной</div>'
   +doctorRowHtml('Суточная дозировка',doctorCell(dose.short?dose.short+' ед.':dose.short),doctorCell(dose.night?dose.night+' ед.':dose.night))
   +doctorRowHtml('Получено ручек (уп.)',doctorCell(receivedText(s.received)),doctorCell(receivedText(n.received)))
-  +'<div class="doctor-label">Полоски, уп.</div>'+doctorSpanCell(s.tests,false)
-  +'<div class="doctor-label">Иглы, уп.</div>'+doctorSpanCell(s.needles,false)
+  +'<div class="doctor-label">Полоски (Сателлит Экспресс), уп.</div>'+doctorSpanCell(s.tests,false)
+  +'<div class="doctor-label">Иглы (0,4 мм), уп.</div>'+doctorSpanCell(s.needles,false)
   +doctorRowHtml('Записаться',tap(s.sign_date,s.sign_in_days),tap(n.sign_date,n.sign_in_days))
   +doctorRowHtml('Идти за инсулином',doctorCell(s.go_date,hint(s.go_in_days,14)),doctorCell(n.go_date,hint(n.go_in_days,14)))
   +doctorRowHtml('Всего ручек',doctorCell(s.total),doctorCell(n.total))
@@ -5808,8 +5815,8 @@ function renderDoctorCanvas(data){
  const rows=[
   {label:'Суточная дозировка',a:cell(dose.short?dose.short+' ед.':'',null),b:cell(dose.night?dose.night+' ед.':'',null)},
   {label:'Получено ручек (уп.)',a:cell(receivedText(s.received),null),b:cell(receivedText(n.received),null)},
-  {label:'Полоски, уп.',span:cell(s.tests,null)},
-  {label:'Иглы, уп.',span:cell(s.needles,null)}
+  {label:'Полоски (Сателлит Экспресс), уп.',span:cell(s.tests,null)},
+  {label:'Иглы (0,4 мм), уп.',span:cell(s.needles,null)}
   // ниже «Иглы» (с «Записаться» и дальше) в картинку не попадает
  ];
  const cardX=pad,cardW=W-pad*2,innerPad=12,gap=6;
@@ -7074,6 +7081,11 @@ edgeBack(()=>{
   const top=$('screen-doctor');
   if(!top||!top.classList.contains('active'))return null;
   return {top,under:$('screen-home'),back:()=>switchTab('home')};
+});
+edgeBack(()=>{
+  const top=$('screen-chat');
+  if(!top||!top.classList.contains('active'))return null;
+  return {top,under:$('screen-home'),back:()=>{if(typeof window.closeChat==='function')window.closeChat();else switchTab('home');}};
 });
 edgeBack(()=>{
   const top=$('screen-digest');
@@ -8981,7 +8993,9 @@ window.refreshDigest=function(){
    if(!d.msgs.length)return;
    html+='<div class="chat-divider">'+esc(fmtStamp(d.msgs[0].ts||Number(d.id)))+'</div>';
    d.msgs.forEach((m,mi)=>{
-    html+=m.r==='u'?'<div class="chat-msg u">'+esc(m.text)+'</div>':botHtml(m,di+':'+mi);
+    const ref=di+':'+mi;
+    html+=(m.r==='u'?'<div class="chat-msg u">'+esc(m.text)+'</div>':botHtml(m,ref))
+     +'<button class="chat-copy '+m.r+'" type="button" data-act="copy" data-m="'+ref+'">Копировать</button>';
    });
    if(d.ended)html+='<div class="chat-divider">Диалог завершён'+(d.ended.by==='auto'?' автоматически':'')+' · '+esc(fmtStamp(d.ended.at))+'</div>';
   });
@@ -8997,6 +9011,19 @@ window.refreshDigest=function(){
   sugg.classList.toggle('away',away);
   sugg.innerHTML=showSugg?SUGGEST.map(text=>'<button class="chat-chip" type="button" data-act="sugg">'+esc(text)+'</button>').join(''):'';
   if(!keepScroll)requestAnimationFrame(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}));
+ }
+ function copyText(text,button){
+  const done=()=>{const old=button.textContent;button.textContent='Скопировано';setTimeout(()=>{button.textContent=old;},1400);};
+  const fallback=()=>{
+   const area=document.createElement('textarea');
+   area.value=text;area.setAttribute('readonly','');
+   area.style.cssText='position:fixed;top:0;left:0;opacity:0';
+   document.body.appendChild(area);area.select();
+   try{if(document.execCommand('copy'))done();}catch(e){}
+   document.body.removeChild(area);
+  };
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,fallback);
+  else fallback();
  }
  const locate=ref=>{const p=String(ref).split(':');const d=dialogs[+p[0]];return d?{d,m:d.msgs[+p[1]]}:null;};
 
@@ -9028,10 +9055,18 @@ window.refreshDigest=function(){
   d.last=Date.now();
   armIdle();render();
  }
+ function fitInput(){
+  const el=$('chatInput');
+  if(!el)return;
+  el.style.height='auto';
+  el.style.height=Math.max(46,Math.min(112,el.scrollHeight))+'px';
+ }
+ document.addEventListener('input',event=>{if(event.target&&event.target.id==='chatInput')fitInput();});
  window.chatSend=function(){
   const input=$('chatInput'),text=input.value.trim();
   if(!text||busy)return;
   input.value='';
+  fitInput();
   run(text,'chat_ask',{});
  };
  window.chatEnd=function(){
@@ -9092,7 +9127,12 @@ window.refreshDigest=function(){
   const el=event.target.closest('#screen-chat [data-act]');
   if(!el)return;
   const act=el.dataset.act;
-  if(act==='day')openDay(el.dataset.m,+el.dataset.d);
+  if(act==='copy'){
+   const found=locate(el.dataset.m);
+   const msg=found&&found.m;
+   if(msg)copyText(msg.r==='u'?msg.text:(msg.res&&msg.res.text)||'',el);
+  }
+  else if(act==='day')openDay(el.dataset.m,+el.dataset.d);
   else if(act==='more')more(el.dataset.m);
   else if(act==='chip')pickChip(el.dataset.m,+el.dataset.c);
   else if(act==='older')loadHistory(true);
@@ -9101,11 +9141,11 @@ window.refreshDigest=function(){
    if(found&&found.m){found.m.res.custom=act==='custom';render(true);if(act==='custom')setTimeout(()=>{const i=$('chatLog').querySelector('.chat-days-in');if(i)i.focus();},60);}
   }
   else if(act==='customgo')customGo(el.dataset.m);
-  else if(act==='sugg'){$('chatInput').value=el.textContent;window.chatSend();}
+  else if(act==='sugg'){$('chatInput').value=el.textContent;fitInput();window.chatSend();}
  });
  document.addEventListener('keydown',event=>{
   if(event.key!=='Enter'||!event.target)return;
-  if(event.target.id==='chatInput'){event.preventDefault();window.chatSend();}
+  if(event.target.id==='chatInput'){if(event.shiftKey)return;event.preventDefault();window.chatSend();}
   else if(event.target.classList&&event.target.classList.contains('chat-days-in')){event.preventDefault();customGo(event.target.dataset.m);}
  });
 
@@ -9139,6 +9179,38 @@ window.refreshDigest=function(){
  document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'&&closeIfIdle()&&$('screen-chat')&&$('screen-chat').classList.contains('active'))render(true);
  });
+})();
+</script>
+<script>
+/* Окно «Запись о визите»: когда открывается клавиатура, окно не должно улетать.
+   Подгоняем его под видимую область (visualViewport) и прокручиваем поле комментария на видное место. */
+(function(){
+ const backdrop=document.getElementById('doctorFormBackdrop'),comment=document.getElementById('docComment'),vv=window.visualViewport;
+ if(!backdrop||!comment)return;
+ function fit(){
+  const keyboard=!!vv&&window.innerHeight-vv.height>120&&backdrop.classList.contains('visible');
+  backdrop.classList.toggle('kb',keyboard);
+  if(keyboard){
+   backdrop.style.top=vv.offsetTop+'px';
+   backdrop.style.bottom='auto';
+   backdrop.style.height=vv.height+'px';
+   backdrop.style.setProperty('--vvh',vv.height+'px');
+  }else{
+   backdrop.style.top=backdrop.style.bottom=backdrop.style.height='';
+   backdrop.style.removeProperty('--vvh');
+  }
+ }
+ if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);}
+ comment.addEventListener('focus',()=>{
+  [60,250,500].forEach(delay=>setTimeout(()=>{
+   fit();
+   const modal=backdrop.querySelector('.modal');
+   if(modal)modal.scrollTop=modal.scrollHeight;
+   comment.scrollIntoView({block:'center'});
+  },delay));
+ });
+ comment.addEventListener('blur',()=>setTimeout(fit,150));
+ new MutationObserver(fit).observe(backdrop,{attributes:true,attributeFilter:['class']});
 })();
 </script>
 </body>
