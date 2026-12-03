@@ -9030,9 +9030,13 @@ window.refreshDigest=function(){
  /* ---------- диалог ---------- */
  function history(d){
   const out=[];
-  for(let i=0;i<d.msgs.length-1;i++){
-   const a=d.msgs[i],b=d.msgs[i+1];
-   if(a.r==='u'&&b.r==='b'&&b.res&&b.res.query&&b.res.type!=='clarify')out.push({q:a.text,query:b.res.query});
+  for(let i=0;i<d.msgs.length;i++){
+   const a=d.msgs[i];
+   if(a.r!=='u')continue;
+   for(let j=i+1;j<d.msgs.length&&d.msgs[j].r==='b';j++){
+    const b=d.msgs[j];
+    if(b.res&&b.res.query&&b.res.type!=='clarify')out.push({q:a.text,query:b.res.query});
+   }
   }
   return out.slice(-3); /* модели хватает последних трёх вопросов с их запросами */
  }
@@ -9051,7 +9055,8 @@ window.refreshDigest=function(){
    res={type:'error',text:error.message||'Не удалось получить ответ.'};
   }
   busy=false;
-  d.msgs.push({r:'b',ts:Date.now(),res});
+  const answers=res&&res.type==='multi'&&Array.isArray(res.results)?res.results:[res]; /* два вопроса в одном — два ответа */
+  answers.forEach((answer,i)=>d.msgs.push({r:'b',ts:Date.now()+i,res:answer}));
   d.last=Date.now();
   armIdle();render();
  }
