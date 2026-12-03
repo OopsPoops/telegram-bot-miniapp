@@ -5526,10 +5526,10 @@ function packsText(value){
  const packs=Math.round(n/5*10)/10;
  return String(packs).replace('.',',');
 }
-function receivedText(value){
+function receivedText(value){ /* «упаковки (ручки)»: 2 (10) */
  if(!value)return value;
  const packs=packsText(value);
- return packs===''?value:value+' ('+packs+')';
+ return packs===''?value:packs+' ('+value+')';
 }
 function doctorRowHtml(label,short,night,last){
  return '<div class="doctor-label'+(last?' doctor-last':'')+'">'+label+'</div>'+short+night;
@@ -5543,9 +5543,9 @@ function doctorPageHtml(visit,dose,current,isNew){
   +'<div class="doctor-th"><span class="doctor-ico short">💉</span><small class="doctor-drug">Новорапид</small>Короткий</div>'
   +'<div class="doctor-th"><span class="doctor-ico night">🌙</span><small class="doctor-drug">РинГлар</small>Ночной</div>'
   +doctorRowHtml('Суточная дозировка',doctorCell(dose.short?dose.short+' ед.':dose.short),doctorCell(dose.night?dose.night+' ед.':dose.night))
-  +doctorRowHtml('Получено ручек (уп.)',doctorCell(receivedText(s.received)),doctorCell(receivedText(n.received)))
-  +'<div class="doctor-label">Полоски (Сателлит Экспресс), уп.</div>'+doctorSpanCell(s.tests,false)
-  +'<div class="doctor-label">Иглы (0,4 мм), уп.</div>'+doctorSpanCell(s.needles,false)
+  +doctorRowHtml('Получено уп. (ручек)',doctorCell(receivedText(s.received)),doctorCell(receivedText(n.received)))
+  +'<div class="doctor-label">Полоски (Сателлит Экспресс)</div>'+doctorSpanCell(s.tests?s.tests+' уп.':s.tests,false)
+  +'<div class="doctor-label">Иглы (0,4 мм)</div>'+doctorSpanCell(s.needles?s.needles+' уп.':s.needles,false)
   +doctorRowHtml('Записаться',tap(s.sign_date,s.sign_in_days),tap(n.sign_date,n.sign_in_days))
   +doctorRowHtml('Идти за инсулином',doctorCell(s.go_date,hint(s.go_in_days,14)),doctorCell(n.go_date,hint(n.go_in_days,14)))
   +doctorRowHtml('Всего ручек',doctorCell(s.total),doctorCell(n.total))
@@ -5814,9 +5814,9 @@ function renderDoctorCanvas(data){
  const cell=(value,hint)=>({text:value?String(value):dash,hint:value?hint:null});
  const rows=[
   {label:'Суточная дозировка',a:cell(dose.short?dose.short+' ед.':'',null),b:cell(dose.night?dose.night+' ед.':'',null)},
-  {label:'Получено ручек (уп.)',a:cell(receivedText(s.received),null),b:cell(receivedText(n.received),null)},
-  {label:'Полоски (Сателлит Экспресс), уп.',span:cell(s.tests,null)},
-  {label:'Иглы (0,4 мм), уп.',span:cell(s.needles,null)}
+  {label:'Получено уп. (ручек)',a:cell(receivedText(s.received),null),b:cell(receivedText(n.received),null)},
+  {label:'Полоски (Сателлит Экспресс)',span:cell(s.tests?s.tests+' уп.':'',null)},
+  {label:'Иглы (0,4 мм)',span:cell(s.needles?s.needles+' уп.':'',null)}
   // ниже «Иглы» (с «Записаться» и дальше) в картинку не попадает
  ];
  const cardX=pad,cardW=W-pad*2,innerPad=12,gap=6;
@@ -9187,15 +9187,17 @@ window.refreshDigest=function(){
 })();
 </script>
 <script>
-/* Окно «Запись о визите»: когда открывается клавиатура, окно не должно улетать.
-   Подгоняем его под видимую область (visualViewport) и прокручиваем поле комментария на видное место. */
+/* Окно «Запись о визите»: как только нажали на комментарий, окно сразу поднимается вверх и подгоняется под видимую
+   область (visualViewport), чтобы клавиатура его не уносила. */
 (function(){
  const backdrop=document.getElementById('doctorFormBackdrop'),comment=document.getElementById('docComment'),vv=window.visualViewport;
  if(!backdrop||!comment)return;
+ let typing=false;
  function fit(){
-  const keyboard=!!vv&&window.innerHeight-vv.height>120&&backdrop.classList.contains('visible');
-  backdrop.classList.toggle('kb',keyboard);
-  if(keyboard){
+  const visible=backdrop.classList.contains('visible');
+  const keyboard=!!vv&&window.innerHeight-vv.height>120;
+  backdrop.classList.toggle('kb',visible&&(typing||keyboard));
+  if(visible&&keyboard){
    backdrop.style.top=vv.offsetTop+'px';
    backdrop.style.bottom='auto';
    backdrop.style.height=vv.height+'px';
@@ -9205,17 +9207,21 @@ window.refreshDigest=function(){
    backdrop.style.removeProperty('--vvh');
   }
  }
+ function raise(){typing=true;fit();}
  if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);}
+ comment.addEventListener('touchstart',raise,{passive:true});
+ comment.addEventListener('mousedown',raise);
  comment.addEventListener('focus',()=>{
-  [60,250,500].forEach(delay=>setTimeout(()=>{
+  raise();
+  [80,250,500].forEach(delay=>setTimeout(()=>{
    fit();
    const modal=backdrop.querySelector('.modal');
    if(modal)modal.scrollTop=modal.scrollHeight;
    comment.scrollIntoView({block:'center'});
   },delay));
  });
- comment.addEventListener('blur',()=>setTimeout(fit,150));
- new MutationObserver(fit).observe(backdrop,{attributes:true,attributeFilter:['class']});
+ comment.addEventListener('blur',()=>{typing=false;setTimeout(fit,200);});
+ new MutationObserver(()=>{if(!backdrop.classList.contains('visible'))typing=false;fit();}).observe(backdrop,{attributes:true,attributeFilter:['class']});
 })();
 </script>
 </body>
