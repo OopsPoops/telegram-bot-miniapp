@@ -1322,7 +1322,8 @@ button.st-ico:active{transform:scale(.88)}
 .dp-c+.dp-c{padding-left:12px;border-left:1px solid var(--line)}
 .dp-pair.has-food{align-items:start;padding:10px 4px}
 .dp-c.has-food{flex-wrap:wrap;row-gap:3px}
-.dp-food{flex:0 0 100%;min-width:0;font-size:11.5px;font-weight:550;line-height:1.28;color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.dp-food.open{display:block;-webkit-line-clamp:unset;overflow:visible}
+.dp-food{cursor:pointer;flex:0 0 100%;min-width:0;font-size:11.5px;font-weight:550;line-height:1.28;color:var(--muted);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .dp-foot{line-height:1.45}
 .dp-cols{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .dp-col{display:flex;flex-direction:column;min-height:0;border-radius:18px;background:var(--modal-content);padding:10px 10px 6px}
@@ -7717,7 +7718,7 @@ function dpHtml(spec,multi){
  const sugars=spec.sugars.slice().sort((a,b)=>a.m-b.m),shots=spec.shots.slice().sort((a,b)=>a.m-b.m);
  const avg=sugars.length?sugars.reduce((a,x)=>a+x.v,0)/sugars.length:null;
  const sum=shots.reduce((a,x)=>a+x.v,0);
- const cell=(x,fmt)=>{const f=x&&(x.f||x.food);return x?'<div class="dp-c'+(f?' has-food':'')+'"><span class="dp-t">'+x.t+'</span>'+fmt(x)+(f?'<div class="dp-food">'+escapeHtml(f)+'</div>':'')+'</div>':'<div class="dp-c"></div>';};
+ const cell=(x,fmt)=>{const f=x&&(x.f||x.food);return x?'<div class="dp-c'+(f?' has-food':'')+'"><span class="dp-t">'+x.t+'</span>'+fmt(x)+(f?'<div class="dp-food" onclick="event.stopPropagation();this.classList.toggle(\'open\')">'+escapeHtml(f)+'</div>':'')+'</div>':'<div class="dp-c"></div>';};
  /* инсулин ставим на одну строку с ближайшим по времени сахаром (до часа в обе стороны) */
  const pairs=[],near=[];
  sugars.forEach((sg,si)=>shots.forEach((sh,hi)=>{const dd=Math.abs(sh.m-sg.m);if(dd<=60)near.push({si,hi,dd});}));
