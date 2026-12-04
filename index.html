@@ -1988,6 +1988,12 @@ button.st-ico:active{transform:scale(.88)}
 <div class="st-sec">Поменять иголку</div>
 <div class="st-card"><label class="st-row" for="needleTimeInput"><span class="st-t">Время (МСК)</span><input class="st-in" id="needleTimeInput" type="time" value="09:20" onchange="saveReminderTime('needle')" aria-label="Время напоминания поменять иголку по Москве"></label></div>
 <div class="st-foot">Приходит через день — по нечётным числам месяца.</div>
+<div class="st-sec">Факт ночного</div>
+<div class="st-card"><div class="st-row two"><div class="st-copy"><div class="st-t">Напомнить, если не внесён</div><div class="st-s" id="nightDescription">Загружаю настройки…</div></div><button class="st-sw" id="nightEnabledSwitch" type="button" onclick="toggleNightEnabled()" aria-label="Напоминание про факт ночного" aria-pressed="true" disabled><span></span></button></div></div>
+<div class="report-options" id="nightOptions">
+<div class="st-card"><label class="st-row" for="nightTimeInput"><span class="st-t">Время (МСК)</span><input class="st-in" id="nightTimeInput" type="time" value="21:20" onchange="saveReminderTime('night')" aria-label="Время напоминания про факт ночного по Москве"></label></div>
+</div>
+<div class="st-foot">Если к этому времени в столбце F листа total за сегодня нет факта ночного, бот напишет «Факт ночного ещё не внесён». Придёт тому же, кому приходит «Пора делять».</div>
 <div class="st-sec">Записаться за инсулином</div>
 <div class="st-card"><label class="st-row" for="doctorTimeInput"><span class="st-t">Время (МСК)</span><input class="st-in" id="doctorTimeInput" type="time" value="11:00" onchange="saveReminderTime('doctor')" aria-label="Время напоминания записаться за инсулином по Москве"></label></div>
 <div class="st-foot">Приходит в день, который указан в столбце E листа get_ins: отдельно для короткого и ночного.</div>
@@ -3537,7 +3543,16 @@ function renderReportSettings(){
  const followupInput=document.getElementById('followupInput');
  if(document.activeElement!==followupInput)followupInput.value=reportSettings.followup_minutes;
  document.querySelectorAll('.followup-preset').forEach(button=>button.classList.toggle('active',Number(button.dataset.minutes)===reportSettings.followup_minutes));
- [['needleTimeInput','needle_time'],['doctorTimeInput','doctor_time']].forEach(([id,key])=>{
+ const nightSw=document.getElementById('nightEnabledSwitch');
+ if(nightSw){
+  const nightOn=reportSettings.night_enabled!==false;
+  nightSw.disabled=false;
+  nightSw.setAttribute('aria-pressed',String(nightOn));
+  nightSw.setAttribute('aria-label',nightOn?'Выключить напоминание про факт ночного':'Включить напоминание про факт ночного');
+  document.getElementById('nightOptions').classList.toggle('off',!nightOn);
+  document.getElementById('nightDescription').textContent=nightOn?'Включено':'Выключено';
+ }
+ [['needleTimeInput','needle_time'],['doctorTimeInput','doctor_time'],['nightTimeInput','night_time']].forEach(([id,key])=>{
   const input=document.getElementById(id);
   if(input&&reportSettings[key]&&document.activeElement!==input)input.value=reportSettings[key];
  });
@@ -3564,6 +3579,10 @@ async function saveReportSettings(change,toastId='reportToast'){
   uiHaptic('error');
   await loadReportSettings();
  }
+}
+function toggleNightEnabled(){
+ if(!reportSettings)return;
+ saveReportSettings({night_enabled:reportSettings.night_enabled===false},'remindersToast');
 }
 function toggleReportEnabled(){
  if(!reportSettings)return;
