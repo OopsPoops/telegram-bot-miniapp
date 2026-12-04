@@ -2208,7 +2208,7 @@ button.st-ico:active{transform:scale(.88)}
 </div>
 <div class="doctor-form-group">Полоски и иглы, уп.</div>
 <div class="doctor-form-row">
-<div class="doctor-field"><span>Полоски<br>(Сателлит Экспресс)</span><div class="wheel" id="wheelTests"></div></div>
+<div class="doctor-field"><span>Сателлит Экспресс</span><div class="wheel" id="wheelTests"></div></div>
 <div class="doctor-field"><span>Иглы<br>(0,4 мм)</span><div class="wheel" id="wheelNeedles"></div></div>
 </div>
 <label class="doctor-field"><span>Комментарий</span><input class="value-input doctor-comment" id="docComment" type="text" maxlength="200" placeholder="Необязательно" autocomplete="off" enterkeyhint="done"></label>
@@ -5544,7 +5544,7 @@ function doctorPageHtml(visit,dose,current,isNew){
   +'<div class="doctor-th"><span class="doctor-ico night">🌙</span><small class="doctor-drug">РинГлар</small>Ночной</div>'
   +doctorRowHtml('Суточная дозировка',doctorCell(dose.short?dose.short+' ед.':dose.short),doctorCell(dose.night?dose.night+' ед.':dose.night))
   +doctorRowHtml('Получено уп. (ручек)',doctorCell(receivedText(s.received)),doctorCell(receivedText(n.received)))
-  +'<div class="doctor-label">Полоски (Сателлит Экспресс)</div>'+doctorSpanCell(s.tests?s.tests+' уп.':s.tests,false)
+  +'<div class="doctor-label">Сателлит Экспресс</div>'+doctorSpanCell(s.tests?s.tests+' уп.':s.tests,false)
   +'<div class="doctor-label">Иглы (0,4 мм)</div>'+doctorSpanCell(s.needles?s.needles+' уп.':s.needles,false)
   +doctorRowHtml('Записаться',tap(s.sign_date,s.sign_in_days),tap(n.sign_date,n.sign_in_days))
   +doctorRowHtml('Идти за инсулином',doctorCell(s.go_date,hint(s.go_in_days,14)),doctorCell(n.go_date,hint(n.go_in_days,14)))
@@ -5815,7 +5815,7 @@ function renderDoctorCanvas(data){
  const rows=[
   {label:'Суточная дозировка',a:cell(dose.short?dose.short+' ед.':'',null),b:cell(dose.night?dose.night+' ед.':'',null)},
   {label:'Получено уп. (ручек)',a:cell(receivedText(s.received),null),b:cell(receivedText(n.received),null)},
-  {label:'Полоски (Сателлит Экспресс)',span:cell(s.tests?s.tests+' уп.':'',null)},
+  {label:'Сателлит Экспресс',span:cell(s.tests?s.tests+' уп.':'',null)},
   {label:'Иглы (0,4 мм)',span:cell(s.needles?s.needles+' уп.':'',null)}
   // ниже «Иглы» (с «Записаться» и дальше) в картинку не попадает
  ];
