@@ -633,6 +633,12 @@ body.chat-open .bottom-nav-wrap{display:none}
 .chat-msg.u{align-self:flex-end;background:var(--chat-accent);color:var(--chat-ink);border-bottom-right-radius:6px}
 .chat-msg.b{align-self:flex-start;width:92%;max-width:92%;background:var(--card);box-shadow:inset 0 0 0 1px rgba(127,127,127,.16);border-bottom-left-radius:6px}
 .chat-typing{width:auto!important;color:var(--muted)}
+.chat-tbl-wrap{margin-top:8px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.chat-tbl{border-collapse:collapse;width:100%;font-size:12.5px;line-height:1.3}
+.chat-tbl th,.chat-tbl td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.chat-tbl th{font-weight:650;color:var(--muted);font-size:11.5px;white-space:nowrap}
+.chat-tbl td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chat-tbl td:first-child{font-weight:550}
 .chat-echo{font-size:11.5px;color:var(--muted);margin-top:8px;white-space:normal}
 .chat-days{display:flex;flex-direction:column;gap:6px;margin-top:10px;white-space:normal}
 .chat-day{appearance:none;-webkit-appearance:none;border:0;font:inherit;text-align:left;display:block;width:100%;padding:9px 11px;border-radius:12px;background:rgba(127,127,127,.1);color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
@@ -8989,6 +8995,10 @@ window.refreshDigest=function(){
  function botHtml(m,mi){
   const r=m.res||{};
   let html='<div class="chat-msg b"><div>'+esc(r.text||'')+'</div>';
+  if(r.table&&r.table.head&&r.table.rows&&r.table.rows.length){
+   html+='<div class="chat-tbl-wrap"><table class="chat-tbl"><thead><tr>'+r.table.head.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'
+    +r.table.rows.map(row=>'<tr>'+row.map((c,i)=>'<td'+(i?' class="num"':'')+'>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  }
   if(r.days&&r.days.length){
    html+='<div class="chat-days">'+r.days.map((day,di)=>dayHtml(day,mi,di)).join('')+'</div>';
    if(r.more)html+='<div class="chat-chips"><button class="chat-chip" type="button" data-act="more" data-m="'+mi+'">Показать ещё ('+Math.max(0,(r.total||0)-r.days.length)+')</button></div>';
@@ -9058,10 +9068,13 @@ window.refreshDigest=function(){
    if(a.r!=='u')continue;
    for(let j=i+1;j<d.msgs.length&&d.msgs[j].r==='b';j++){
     const b=d.msgs[j];
-    if(b.res&&b.res.query&&b.res.type!=='clarify')out.push({q:a.text,query:b.res.query});
+    if(b.res&&b.res.query&&b.res.type!=='clarify'){
+     const days=(b.res.days||[]).slice(0,5).map(x=>x.key).filter(Boolean); /* даты ответа: на них ссылаются «этот день», «тот день» */
+     out.push({q:a.text,query:b.res.query,days,total:b.res.total||0});
+    }
    }
   }
-  return out.slice(-3); /* модели хватает последних трёх вопросов с их запросами */
+  return out.slice(-4); /* модели хватает последних четырёх вопросов с их запросами */
  }
  async function run(text,action,payload){
   if(busy)return;
