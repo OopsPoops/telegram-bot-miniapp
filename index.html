@@ -9305,7 +9305,11 @@ window.refreshDigest=function(){
    const r=await api('quick_settings_set',{order:ids()});
    dirty=false;
    if(seq===saving&&!editing&&!drag&&r&&Array.isArray(r.order)){apply(r.order);cache();}
-  }catch(e){dirty=true;}      /* не удалось сохранить: порядок остаётся на экране, повторим при следующем изменении */
+  }catch(e){
+   dirty=true;       /* не удалось сохранить: порядок остаётся на экране, повторим при следующем изменении */
+   try{console.error('quick_settings_set',e);}catch(_){}
+   if(hint){hint.textContent='Не сохранилось: '+(e&&e.message||'ошибка');setTimeout(()=>{if(!editing)hint.textContent='';},6000);}
+  }
  }
  async function load(){
   if(editing||drag||dirty)return;
