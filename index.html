@@ -1538,6 +1538,16 @@ button.st-ico:active{transform:scale(.88)}
 .fs-txt{flex:1;min-width:0;font-size:12.5px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}
 .fs-meal+.fs-meal{margin-top:5px}
 .fs-meal b{color:var(--text);font-weight:700}
+
+/* --- Перестановка кнопок быстрого доступа: долгое нажатие, кнопки дрожат, перетаскивание --- */
+.quick-button{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@keyframes qa-jig{0%{transform:rotate(-1.3deg)}50%{transform:rotate(1.3deg)}100%{transform:rotate(-1.3deg)}}
+.quick-grid.qa-edit .quick-button{animation:qa-jig .27s ease-in-out infinite;animation-delay:var(--qa-d,0s);touch-action:none;cursor:grab}
+.quick-grid.qa-edit .quick-button:nth-child(2n){animation-direction:reverse}
+.quick-grid.qa-edit .quick-button.qa-dragging{animation:none;transition:none;z-index:5;scale:1.05;cursor:grabbing;box-shadow:0 14px 30px rgba(40,50,90,.28)}
+.qa-done{margin-left:auto;font:inherit;font-size:13px;font-weight:700;color:#5267e8;background:rgba(82,103,232,.12);border:0;border-radius:999px;padding:6px 14px;cursor:pointer}
+.qa-done[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.quick-grid.qa-edit .quick-button{animation:none;outline:2px dashed rgba(82,103,232,.45);outline-offset:-3px}}
 </style>
 </head>
 <body class="app-intro">
@@ -9258,6 +9268,147 @@ window.refreshDigest=function(){
  });
  comment.addEventListener('blur',()=>{typing=false;setTimeout(fit,200);});
  new MutationObserver(()=>{if(!backdrop.classList.contains('visible'))typing=false;fit();}).observe(backdrop,{attributes:true,attributeFilter:['class']});
+})();
+</script>
+<script>
+/* Быстрый доступ: долгое нажатие включает режим перестановки (кнопки дрожат), порядок хранится у каждого пользователя */
+(function(){
+ const grid=document.querySelector('.quick-grid');
+ if(!grid)return;
+ const LS_KEY='sema-quick-order',CLOUD_KEY='quick_order';
+ const DEFAULT=['calendar','food','week','chat','excel','memory','digest','doctor'];
+ const all=()=>[...grid.querySelectorAll('.quick-button')];
+ all().forEach((b,i)=>{b.dataset.qid=DEFAULT[i]||('q'+i);});
+ const head=grid.previousElementSibling;
+ const hint=head&&head.querySelector('span');
+ const done=document.createElement('button');
+ done.type='button';done.className='qa-done';done.textContent='Готово';done.hidden=true;
+ if(head)head.appendChild(done);
+
+ const ids=()=>all().map(b=>b.dataset.qid);
+ function apply(order){
+  if(!Array.isArray(order))return;
+  const map=new Map(all().map(b=>[b.dataset.qid,b]));
+  const ordered=[];
+  order.forEach(id=>{if(map.has(id)){ordered.push(map.get(id));map.delete(id);}});
+  map.forEach(b=>ordered.push(b));       /* новые кнопки, которых нет в сохранённом порядке, идут в конец */
+  ordered.forEach(b=>grid.appendChild(b));
+ }
+ function save(){
+  const json=JSON.stringify(ids());
+  try{localStorage.setItem(LS_KEY,json);}catch(e){}
+  try{if(tg&&tg.CloudStorage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.9'))tg.CloudStorage.setItem(CLOUD_KEY,json,()=>{});}catch(e){}
+ }
+ try{apply(JSON.parse(localStorage.getItem(LS_KEY)||'null'));}catch(e){}
+ try{
+  if(tg&&tg.CloudStorage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.9')){
+   tg.CloudStorage.getItem(CLOUD_KEY,(err,value)=>{
+    if(err||!value||editing)return;
+    try{const order=JSON.parse(value);apply(order);localStorage.setItem(LS_KEY,JSON.stringify(ids()));}catch(e){}
+   });
+  }
+ }catch(e){}
+
+ let editing=false,drag=null,press=null,pressTimer=null,last=null;
+ const haptic=kind=>{try{tg&&tg.HapticFeedback&&(kind==='tick'?tg.HapticFeedback.selectionChanged():tg.HapticFeedback.impactOccurred('medium'));}catch(e){}};
+ function enter(){
+  if(editing)return;
+  editing=true;grid.classList.add('qa-edit');done.hidden=false;
+  if(hint)hint.textContent='Перетащи кнопки';
+  all().forEach(b=>b.style.setProperty('--qa-d',(-Math.random()*.27).toFixed(2)+'s'));
+  haptic();
+ }
+ function exit(){
+  if(!editing)return;
+  editing=false;grid.classList.remove('qa-edit');done.hidden=true;
+  if(hint)hint.textContent='';
+  if(drag)endDrag();
+  save();
+ }
+ done.addEventListener('click',exit);
+ const cancelPress=()=>{clearTimeout(pressTimer);pressTimer=null;press=null;};
+
+ function startDrag(b,e){
+  const r=b.getBoundingClientRect();
+  drag={el:b,id:e.pointerId,gx:e.clientX-r.left,gy:e.clientY-r.top,tx:0,ty:0,lock:0};
+  last=e;
+  b.classList.add('qa-dragging');
+  try{b.setPointerCapture(e.pointerId);}catch(_){}
+ }
+ function place(e){
+  const el=drag.el,r=el.getBoundingClientRect();
+  const w=el.offsetWidth,h=el.offsetHeight;
+  const layoutCx=r.left+r.width/2-drag.tx,layoutCy=r.top+r.height/2-drag.ty;
+  drag.tx=e.clientX-drag.gx+w/2-layoutCx;
+  drag.ty=e.clientY-drag.gy+h/2-layoutCy;
+  el.style.translate=drag.tx+'px '+drag.ty+'px';
+ }
+ function swapWith(target){
+  const kids=all(),from=kids.indexOf(drag.el),to=kids.indexOf(target);
+  const before=new Map(kids.map(k=>[k,k.getBoundingClientRect()]));
+  if(from<to)target.after(drag.el);else target.before(drag.el);
+  kids.forEach(k=>{
+   if(k===drag.el)return;
+   const a=k.getBoundingClientRect(),b=before.get(k);
+   const dx=b.left-a.left,dy=b.top-a.top;
+   if(!dx&&!dy)return;
+   k.style.transition='none';k.style.translate=dx+'px '+dy+'px';
+   void k.offsetWidth;
+   k.style.transition='translate .22s ease';k.style.translate='';
+   setTimeout(()=>{k.style.transition='';},260);
+  });
+  drag.lock=Date.now()+170;
+  haptic('tick');
+  place(last);
+ }
+ function moveDrag(e){
+  last=e;
+  place(e);
+  if(Date.now()<drag.lock)return;
+  const hit=all().find(c=>{
+   if(c===drag.el)return false;
+   const r=c.getBoundingClientRect();
+   return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;
+  });
+  if(hit)swapWith(hit);
+ }
+ function endDrag(){
+  if(!drag)return;
+  const el=drag.el;
+  el.style.transition='translate .2s ease';el.style.translate='';
+  el.classList.remove('qa-dragging');
+  setTimeout(()=>{el.style.transition='';},230);
+  try{el.releasePointerCapture(drag.id);}catch(_){}
+  drag=null;
+  save();
+ }
+
+ grid.addEventListener('pointerdown',e=>{
+  const b=e.target.closest('.quick-button');
+  if(!b||(e.pointerType==='mouse'&&e.button!==0))return;
+  if(editing){startDrag(b,e);return;}
+  press={b,x:e.clientX,y:e.clientY,id:e.pointerId};
+  pressTimer=setTimeout(()=>{
+   if(!press)return;
+   const p=press;
+   enter();
+   startDrag(p.b,{clientX:p.x,clientY:p.y,pointerId:p.id});
+  },500);
+ });
+ window.addEventListener('pointermove',e=>{
+  if(drag&&e.pointerId===drag.id){moveDrag(e);return;}
+  if(press&&!editing&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>9)cancelPress();   /* человек листает, а не удерживает */
+ });
+ const finish=()=>{cancelPress();endDrag();};
+ window.addEventListener('pointerup',finish);
+ window.addEventListener('pointercancel',finish);
+ document.addEventListener('touchmove',e=>{if(drag)e.preventDefault();},{passive:false});   /* пока тащим кнопку, страница не должна скроллиться */
+ grid.addEventListener('contextmenu',e=>e.preventDefault());
+ grid.addEventListener('click',e=>{if(editing){e.preventDefault();e.stopPropagation();}},true);   /* в режиме перестановки кнопки ничего не открывают */
+ document.addEventListener('pointerdown',e=>{
+  if(editing&&!e.target.closest('.quick-grid')&&!e.target.closest('.qa-done'))exit();
+ },true);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)exit();});
 })();
 </script>
 </body>
