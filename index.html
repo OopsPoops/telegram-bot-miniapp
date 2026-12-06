@@ -9275,7 +9275,7 @@ window.refreshDigest=function(){
 (function(){
  const grid=document.querySelector('.quick-grid');
  if(!grid)return;
- const LS_KEY='sema-quick-order',CLOUD_KEY='quick_order';
+ const LS_KEY='sema-quick-order';
  const DEFAULT=['calendar','food','week','chat','excel','memory','digest','doctor'];
  const all=()=>[...grid.querySelectorAll('.quick-button')];
  all().forEach((b,i)=>{b.dataset.qid=DEFAULT[i]||('q'+i);});
@@ -9294,22 +9294,31 @@ window.refreshDigest=function(){
   map.forEach(b=>ordered.push(b));       /* новые кнопки, которых нет в сохранённом порядке, идут в конец */
   ordered.forEach(b=>grid.appendChild(b));
  }
- function save(){
-  const json=JSON.stringify(ids());
-  try{localStorage.setItem(LS_KEY,json);}catch(e){}
-  try{if(tg&&tg.CloudStorage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.9'))tg.CloudStorage.setItem(CLOUD_KEY,json,()=>{});}catch(e){}
+ /* Порядок общий для всех пользователей: хранится на сервере (лист settings), как порядок графиков.
+    В памяти устройства лежит только копия, чтобы кнопки сразу вставали на место при запуске. */
+ let editing=false,drag=null,saving=0,dirty=false;
+ function cache(){try{localStorage.setItem(LS_KEY,JSON.stringify(ids()));}catch(e){}}
+ async function save(){
+  cache();
+  const seq=++saving;
+  try{
+   const r=await api('quick_settings_set',{order:ids()});
+   dirty=false;
+   if(seq===saving&&!editing&&!drag&&r&&Array.isArray(r.order)){apply(r.order);cache();}
+  }catch(e){dirty=true;}      /* не удалось сохранить: порядок остаётся на экране, повторим при следующем изменении */
+ }
+ async function load(){
+  if(editing||drag||dirty)return;
+  try{
+   const r=await api('quick_settings');
+   if(editing||drag||dirty||!r||!Array.isArray(r.order))return;
+   apply(r.order);cache();
+  }catch(e){}
  }
  try{apply(JSON.parse(localStorage.getItem(LS_KEY)||'null'));}catch(e){}
- try{
-  if(tg&&tg.CloudStorage&&tg.isVersionAtLeast&&tg.isVersionAtLeast('6.9')){
-   tg.CloudStorage.getItem(CLOUD_KEY,(err,value)=>{
-    if(err||!value||editing)return;
-    try{const order=JSON.parse(value);apply(order);localStorage.setItem(LS_KEY,JSON.stringify(ids()));}catch(e){}
-   });
-  }
- }catch(e){}
+ load();
 
- let editing=false,drag=null,press=null,pressTimer=null,last=null;
+ let press=null,pressTimer=null,last=null;
  const haptic=kind=>{try{tg&&tg.HapticFeedback&&(kind==='tick'?tg.HapticFeedback.selectionChanged():tg.HapticFeedback.impactOccurred('medium'));}catch(e){}};
  function enter(){
   if(editing)return;
@@ -9408,7 +9417,7 @@ window.refreshDigest=function(){
  document.addEventListener('pointerdown',e=>{
   if(editing&&!e.target.closest('.quick-grid')&&!e.target.closest('.qa-done'))exit();
  },true);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)exit();});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)exit();else load();});   /* вернулись в приложение: подтягиваем порядок, который мог поменять другой пользователь */
 })();
 </script>
 </body>
