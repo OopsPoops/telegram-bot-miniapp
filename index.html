@@ -1297,6 +1297,9 @@ button.st-ico:active{transform:scale(.88)}
 .ns-range{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--input-bg)}
 .ns-range button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:750;padding:6px 10px;border-radius:9px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ns-range button.active{background:var(--card);color:var(--text);box-shadow:0 1px 4px rgba(60,72,150,.18)}
+.ns-more{display:block;width:100%;margin-top:10px;padding:11px 12px;border:0;border-radius:13px;background:var(--input-bg);color:var(--text);font:inherit;font-size:14px;font-weight:750;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ns-more:active{transform:scale(.98)}
+.ns-collapse{display:block;margin:6px auto 0;padding:8px 14px;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ns-note{padding:14px 4px;text-align:center;font-size:13px;line-height:1.4;color:var(--muted)}
 .ns-note.busy{animation:metricShimmer 1.2s linear infinite;background:linear-gradient(90deg,transparent 25%,var(--nav-highlight) 50%,transparent 75%);background-size:200% 100%}
 .ns-hint{margin:0 0 8px;padding:9px 12px;border-radius:12px;background:rgba(125,107,232,.12);color:#5f4cc9;font-size:13px;font-weight:700;line-height:1.35}
@@ -1727,7 +1730,7 @@ button.st-ico:active{transform:scale(.88)}
 <!-- Статистика ночных доз -->
 <section class="metric ns-card" id="nightStats">
 <div class="ns-head"><span class="ns-ico" aria-hidden="true">🌙</span><div class="ns-hcopy"><div class="ns-title">Статистика</div><div class="ns-sub">Вечер → доза → утро</div></div>
-<div class="ns-range" id="nightRange" role="tablist" aria-label="Период"><button type="button" data-n="10" class="active">10</button><button type="button" data-n="20">20</button><button type="button" data-n="30">30</button></div></div>
+</div>
 <div id="nightStatsBody"></div>
 </section>
 <!-- Похожие вечера: за 30 дней — та же сумма короткого за день, ночью без низких, утром сахар в цели -->
@@ -7542,25 +7545,27 @@ function nightCaseRow(c,t,attr){
   ev:{v:c.sugar.value,t:c.sugar.time},mo:{v:c.morning.value,t:c.morning.time},dose:{value:c.basal,fact:true},
   late:(c.late||[]).map(x=>({t:x.time,v:x.value})),attr},t); /* 💉 — подколка перед ночным, как в статистике */
 }
-let nightDays=10;
-try{const saved=Number(localStorage.getItem('sema-night-days'));if([10,20,30].includes(saved))nightDays=saved;}catch(e){}
+const NIGHT_STEP=10,NIGHT_LIMIT=120; /* по умолчанию 10 дней; «Ещё» добавляет по 10, «Свернуть всё» возвращает к 10 */
+let nightDays=NIGHT_STEP;
 function renderNightStats(ix,t){
  const body=$('nightStatsBody');
  if(!body)return;
- document.querySelectorAll('#nightRange button').forEach(b=>b.classList.toggle('active',Number(b.dataset.n)===nightDays));
  const rows=[];
+ let blockHas=false; /* есть ли строки в последних добавленных 10 днях: если нет, глубже данных уже нет */
  const loaded=(hist&&hist.days)||DAYS;
  // строка за день E берёт вечер дня E и утро E+1; за границей загруженного окна данных нет вовсе,
  // поэтому там остался бы «полупустой» ряд только с утренним замером — такие дни не рисуем
- for(let o=0;o>-nightDays&&o>=-(loaded-1);o--){const r=nightRow(o,ix,t,o===0);if(r)rows.push(r);}
- const pending=loaded<Math.min(MAX_DAYS,nightDays+1);
+ for(let o=0;o>-nightDays&&o>=-(loaded-1);o--){const r=nightRow(o,ix,t,o===0);if(r){rows.push(r);if(o<=-(nightDays-NIGHT_STEP))blockHas=true;}}
+ const pending=loaded<Math.min(NIGHT_LIMIT+1,nightDays+1);
+ const more=!pending&&nightDays<NIGHT_LIMIT&&blockHas?'<button type="button" class="ns-more" data-ns="more">Ещё '+NIGHT_STEP+'</button>':'';
+ const fold=nightDays>NIGHT_STEP?'<button type="button" class="ns-collapse" data-ns="collapse">Свернуть всё</button>':'';
  body.innerHTML=(rows.length?nightHead()+rows.join(''):(pending?'':'<div class="ns-note">Пока нет данных за этот период.</div>'))
-  +(pending?'<div class="ns-note">Загружаю остальные дни…</div>':'');
+  +(pending?'<div class="ns-note">Загружаю остальные дни…</div>':'')+more+fold;
 }
 /* Окно истории должно покрывать выбранный период «Ночного» (+1 день запаса). Раньше сохранённые 20/30 дней
    открывались при окне в 14 дней: строки обрывались, а последняя была наполовину пустой. */
 function ensureNightHistory(){
- const need=Math.min(MAX_DAYS,nightDays+1);
+ const need=Math.min(NIGHT_LIMIT+1,nightDays+1);
  if(DAYS<need)DAYS=need;
  if(hist&&hist.days>=need)return;
  histAt=0;histStart=0; // сбрасываем защиту getHistory от частых запросов, иначе запрос с новым окном мог бы не уйти
@@ -7568,22 +7573,23 @@ function ensureNightHistory(){
 }
 window.ensureNightHistory=ensureNightHistory;
 function setNightDays(n){
- if(![10,20,30].includes(n)||n===nightDays)return;
+ n=Math.max(NIGHT_STEP,Math.min(NIGHT_LIMIT,n));
+ if(n===nightDays)return;
+ const collapsing=n<nightDays;
  nightDays=n;
- try{localStorage.setItem('sema-night-days',String(n));}catch(e){}
  if(typeof selectionHaptic==='function')selectionHaptic();
- document.querySelectorAll('#nightRange button').forEach(b=>b.classList.toggle('active',Number(b.dataset.n)===nightDays));
  ensureNightHistory(); // догружает окно истории, если оно короче выбранного периода
  render();
+ if(collapsing){const card=$('nightStats');if(card)card.scrollIntoView({block:'nearest',behavior:'smooth'});} /* список стал короче: возвращаем карточку в поле зрения */
 }
 const nightBodyEl=$('nightStatsBody');
 if(nightBodyEl)nightBodyEl.addEventListener('click',e=>{
+ const act=e.target.closest('[data-ns]');
+ if(act){setNightDays(act.dataset.ns==='more'?nightDays+NIGHT_STEP:NIGHT_STEP);return;}
  const row=e.target.closest('.dn-row[data-off]');
  if(!row||!hist)return;
  openDayPopup(Number(row.dataset.off),{night:true});
 });
-const nightRangeEl=$('nightRange');
-if(nightRangeEl)nightRangeEl.addEventListener('click',e=>{const b=e.target.closest('button[data-n]');if(b)setNightDays(Number(b.dataset.n));});
 /* страницы дней — ровно такой же высоты, как главная карточка, поэтому экран не прыгает */
 let rerenderTimer=0;
 function fit(car){
