@@ -581,6 +581,8 @@ html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .rc-wd span{font-size:11px;font-weight:700;color:var(--muted);padding:4px 0}
 .rc-d{height:40px;border:0;border-radius:12px;background:transparent;color:var(--text);font-size:14px;font-weight:650;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .rc-d.empty{pointer-events:none}
+.rc-d.other{color:var(--muted);opacity:.5}
+.rc-d.ok{background:rgba(52,168,83,.2);color:#1e7f3c}
 .rc-d:disabled{opacity:.28;cursor:default}
 .rc-d.today{box-shadow:inset 0 0 0 1.5px rgba(82,103,232,.55)}
 .rc-d.in{background:rgba(82,103,232,.16);border-radius:6px}
@@ -4879,17 +4881,33 @@ function openRangeCalendar(target='range'){
  document.body.appendChild(el);
  el._bodyOverflow=document.body.style.overflow;document.body.style.overflow='hidden';
  const same=(a,b)=>a&&b&&a.getTime()===b.getTime();
+ /* Дни, где весь сахар в цели: сначала из уже загруженных данных, остальное подгружаем по мере листания назад */
+ const okFrom=rows=>{const by=new Map();rows.forEach(r=>{if(r.type!=='sugar')return;const inn=rangeClass(r.value)==='in',cur=by.get(r.dateKey);by.set(r.dateKey,cur===undefined?inn:cur&&inn);});return by;};
+ let okDays=okFrom([...(analyticsState.measurements||[]),...((typeof hist!=='undefined'&&hist&&hist.rows)||[])]),okCovered=0,okSeq=0;
+ function loadOkDays(){
+  const gridStart=new Date(shown.getFullYear(),shown.getMonth(),1);gridStart.setDate(1-((gridStart.getDay()+6)%7));
+  const need=Math.min(365,Math.round((today-gridStart)/864e5)+1);
+  if(need<=okCovered||need<1)return;
+  okCovered=need;const seq=++okSeq;
+  historyWindow(need).then(res=>{
+   if(seq!==okSeq||!document.body.contains(el))return;
+   okDays=okFrom(normalizeHistory(res));paint();
+  }).catch(()=>{if(seq===okSeq)okCovered=0;});
+ }
  function paint(){
   const first=new Date(shown),lead=(first.getDay()+6)%7,last=new Date(shown.getFullYear(),shown.getMonth()+1,0).getDate();
   let cells='';
-  for(let i=0;i<lead;i++)cells+='<span class="rc-d empty"></span>';
-  for(let n=1;n<=last;n++){
-   const d=new Date(shown.getFullYear(),shown.getMonth(),n);
+  const cell=(d,other)=>{
    const off=d>today||d<minDay;
    const edge=same(d,from)||same(d,to);
    const inside=from&&to&&d>from&&d<to;
-   cells+='<button type="button" class="rc-d'+(edge?' edge':'')+(inside?' in':'')+(same(d,today)?' today':'')+'" data-t="'+d.getTime()+'"'+(off?' disabled':'')+'>'+n+'</button>';
-  }
+   const ok=okDays.get(dateKey(d))===true; /* весь сахар за день был в цели */
+   return '<button type="button" class="rc-d'+(other?' other':'')+(ok?' ok':'')+(edge?' edge':'')+(inside?' in':'')+(same(d,today)?' today':'')+'" data-t="'+d.getTime()+'"'+(off?' disabled':'')+'>'+d.getDate()+'</button>';
+  };
+  for(let i=lead;i>0;i--)cells+=cell(new Date(shown.getFullYear(),shown.getMonth(),1-i),true); /* хвост прошлого месяца: неделя начинается с понедельника */
+  for(let n=1;n<=last;n++)cells+=cell(new Date(shown.getFullYear(),shown.getMonth(),n),false);
+  for(let i=1,tail=(7-(lead+last)%7)%7;i<=tail;i++)cells+=cell(new Date(shown.getFullYear(),shown.getMonth()+1,i),true); /* начало следующего месяца до конца недели */
+  loadOkDays();
   const count=from?Math.round(((to||from)-from)/864e5)+1:0;
   const info=target==='docdate'?'':from?(count+' '+ruPlural(count,'день','дня','дней')+' · '+rangeFmt(from)+(to&&!same(from,to)?'–'+rangeFmt(to):'')):(target==='day'?'':'Выбери первый и последний день'+(maxDays?' (не больше '+maxDays+')':''));
   const nextOff=new Date(shown.getFullYear(),shown.getMonth()+1,1)>today;
