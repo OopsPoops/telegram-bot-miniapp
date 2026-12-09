@@ -1329,6 +1329,18 @@ button.st-ico:active{transform:scale(.88)}
 .dp-sum .dn-row{border-top:0;padding:2px 0}
 #nightStatsBody .dn-row[data-off],#nightSimBody .dn-row[data-case]{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:10px;transition:background .15s}
 #nightStatsBody .dn-row[data-off]:active,#nightSimBody .dn-row[data-case]:active{background:var(--nav-active)}
+#morningSimBody .dn-row[data-mcase]{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:10px;transition:background .15s}
+#morningSimBody .dn-row[data-mcase]:active{background:var(--nav-active)}
+.ms-card .dn-head span{padding-left:0!important}
+.ms-card .dn-nt b{font-size:14px;font-weight:750;color:var(--muted)}
+.ms-card .dn-nt span{font-size:10.5px}
+.ms-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+.ms-chip{font-size:12px;font-weight:650;padding:5px 10px;border-radius:999px;background:rgba(125,135,170,.14);color:var(--text);font-variant-numeric:tabular-nums}
+.ms-chip b{font-weight:800}
+.ms-chip.all{background:rgba(52,168,83,.16);color:var(--sg-ok)}
+.ms-chip.mid{background:rgba(240,136,62,.16);color:#c76a1c}
+.ms-chip.low{background:rgba(212,84,60,.14);color:var(--sg-lo)}
+.ns-hint.small{font-size:11.5px;color:var(--muted);margin-top:10px}
 .ns-now.dn-row{background:rgba(32,169,155,.16);border-top:0;border-radius:10px;padding:4px 4px;margin:0 -4px 2px}
 :root[data-theme="dark"] .ns-now.dn-row{background:rgba(69,224,203,.16)}
 .dp-nav{display:flex;gap:6px;margin-left:auto}
@@ -1751,6 +1763,11 @@ button.st-ico:active{transform:scale(.88)}
 <section class="metric ns-card" id="nightSim" aria-live="polite">
 <div class="ns-head"><button class="ns-ico ns-refresh" type="button" id="nightSimRefresh" aria-label="Пересчитать похожие вечера" title="Пересчитать">🔎</button><div class="ns-hcopy"><div class="ns-title">Похожие вечера</div><div class="ns-sub" id="nightSimSub"></div></div></div>
 <div id="nightSimBody"><div class="ns-note busy">Ищу похожие вечера…</div></div>
+</section>
+<!-- Похожее утро: тот же сахар утром и та же ночная накануне; при какой подколке следующий замер был в норме -->
+<section class="metric ns-card ms-card" id="morningSim" aria-live="polite">
+<div class="ns-head"><button class="ns-ico ns-refresh" type="button" id="morningSimRefresh" aria-label="Пересчитать похожее утро" title="Пересчитать">🌅</button><div class="ns-hcopy"><div class="ns-title">Похожее утро</div><div class="ns-sub" id="morningSimSub"></div></div></div>
+<div id="morningSimBody"><div class="ns-note busy">Ищу похожие утра…</div></div>
 </section>
 </section>
 <section class="screen" id="screen-graphs">
@@ -8408,14 +8425,101 @@ if(nightSimEl)nightSimEl.addEventListener('click',e=>{
  const row=e.target.closest('.dn-row[data-case]');
  if(row&&nSim.data&&nSim.data.cases&&nSim.data.cases.length)dpOpen(nightCaseSpecs(),Number(row.dataset.case));
 });
+/* ===== Вкладка «Ночной»: похожее утро (sema_analytics.find_morning_similar) ===== */
+const mSim={data:null,loading:false,error:'',loadedAt:0,stale:true,seq:0};
+function msHead(){return '<div class="dn-head"><span>Дата</span><span>Утром</span><span>Подколка</span><span>Дальше</span><span>Ночн.</span></div>';}
+function msRow(o,t){
+ const sc=x=>x?'<div class="dn-c"><b class="'+cls(x.v,t)+'">'+fs(x.v)+'</b><span>'+x.t+'</span></div>':'<div class="dn-c"><b class="none">—</b><span>&nbsp;</span></div>';
+ const cor=o.corr&&o.corr.length
+  ?'<div class="dn-c"><b>'+fmtDose(o.corr.reduce((a,x)=>a+x.v,0))+'</b><span>'+o.corr[0].t+(o.corr.length>1?' +'+(o.corr.length-1):'')+'</span></div>'
+  :'<div class="dn-c"><b class="none">0</b><span>без</span></div>';
+ const night=o.night!=null&&o.night!==undefined
+  ?'<div class="dn-c dn-nt"><b>'+fmtDose(o.night)+'</b><span>🌙</span></div>'
+  :'<div class="dn-c dn-nt"><b class="none">—</b><span>&nbsp;</span></div>';
+ return '<div class="dn-row'+(o.cls?' '+o.cls:'')+'"'+(o.attr||'')+'><div class="dn-day"><b>'+o.main+'</b><span>'+o.sub+'</span></div>'+sc(o.m)+cor+sc(o.next)+night+'</div>';
+}
+function msShots(list){return (list||[]).map(x=>({v:x.value,t:x.time}));}
+function renderMorningSim(){
+ const body=$('morningSimBody'),sub=$('morningSimSub');
+ if(!body)return;
+ const rf=$('morningSimRefresh');if(rf)rf.classList.toggle('busy',mSim.loading);
+ const note=(text,c)=>{body.innerHTML='<div class="ns-note'+(c?' '+c:'')+'" data-retry="1">'+escapeHtml(text)+'</div>';};
+ if(mSim.loading&&!mSim.data){sub.textContent='';note('Ищу похожие утра…','busy');return;}
+ if(mSim.error&&!mSim.data){sub.textContent='';note(mSim.error+' Нажми, чтобы повторить.');return;}
+ const data=mSim.data;
+ if(!data){sub.textContent='';note('Нет данных.');return;}
+ const cur=data.current;
+ if(!cur){sub.textContent='';note(data.reason||'Нет данных.');return;}
+ sub.textContent='Сейчас '+nG(cur.sugar)+' в '+cur.time+(cur.night!=null?' · ночной вчера '+nG(cur.night)+' ед.':'')+(mSim.loading?' · обновляю…':'');
+ const t=target();
+ let html='';
+ if(data.stats&&data.stats.length){
+  html+='<div class="ns-hint">Похожих утр: '+data.similar_total+' (сахар '+nG(cur.sugar-data.tolerance)+'–'+nG(cur.sugar+data.tolerance)+(data.night_known&&!data.relaxed?', ночной '+nG(cur.night)+' ед.':'')+'). Следующий замер в норме: '+data.good_total+' из '+data.similar_total+'.</div>';
+  html+='<div class="ms-chips">'+data.stats.map(st=>{
+   const r=st.good/st.total;
+   return '<span class="ms-chip '+(r===1?'all':r>=.5?'mid':'low')+'"><b>'+(st.dose===0?'без подколки':fmtDose(st.dose)+(st.plus?'+':'')+' ед.')+'</b> · '+st.good+' из '+st.total+'</span>';
+  }).join('')+'</div>';
+ }
+ if(data.relaxed)html+='<div class="ns-note small">Утр с такой же ночной ('+nG(cur.night)+' ед.) мало, поэтому показал похожие по сахару с любой ночной.</div>';
+ html+=msHead();
+ html+=msRow({main:'Сегодня',sub:'',m:{v:cur.sugar,t:cur.time},corr:msShots(cur.corrections),next:cur.next?{v:cur.next.value,t:cur.next.time}:null,night:cur.night,cls:'ns-now'},t);
+ if(data.cases&&data.cases.length){
+  data.cases.forEach((c,i)=>{
+   const wd=(caseDateWd(c.date).split(' · ')[1])||'';
+   html+=msRow({main:c.date.slice(0,5),sub:wd,m:{v:c.sugar.value,t:c.sugar.time},corr:msShots(c.corrections),next:{v:c.next.value,t:c.next.time},night:c.night,attr:' data-mcase="'+i+'"'},t);
+  });
+ }else{
+  html+='<div class="ns-note">'+escapeHtml(data.reason||'Похожих утр пока нет.')+'</div>';
+ }
+ html+='<div class="ns-hint small">Показаны утра, где следующий замер (через 1–4 часа) был в норме. Это история ваших записей, а не рекомендация по дозе.'
+  +(data.excluded_main?' Не учтено утр с основным уколом до замера: '+data.excluded_main+'.':'')+'</div>';
+ body.innerHTML=html;
+}
+function morningCaseSpecs(){
+ const data=mSim.data,cases=(data&&data.cases)||[],n=cases.length;
+ return cases.map((c,i)=>()=>{
+  const day=caseDay(c);
+  const marks=new Set(['s:'+c.sugar.time,'s:'+c.next.time].concat((c.corrections||[]).map(x=>'i:'+x.time)));
+  const dose=c.corrections&&c.corrections.length?'подколка '+c.corrections.map(x=>fmtDose(x.value)).join(' + ')+' ед.':'без подколки';
+  return {name:'Утро '+(i+1)+' из '+n,sub:caseDateWd(c.date),sugars:day.sugars,shots:day.shots,night:null,sumHtml:'',hlSet:marks,
+   note:'<div class="dp-hl hl-nt"><i></i><b>Ночной накануне: '+(c.night!=null?nG(c.night)+' ед.':'не записан')+'</b><span>'+nG(c.sugar.value)+' → '+dose+' → '+nG(c.next.value)+' в '+c.next.time+'</span></div>'};
+ });
+}
+async function loadMorningSim(force){
+ if(mSim.loading)return;
+ if(!force&&!mSim.stale&&mSim.data&&Date.now()-mSim.loadedAt<5*60*1000)return;
+ const seq=++mSim.seq;
+ mSim.loading=true;mSim.error='';
+ renderMorningSim();
+ try{
+  const result=await api('morning_similar');
+  if(seq!==mSim.seq)return;
+  mSim.data=result;mSim.stale=false;mSim.loadedAt=Date.now();
+ }catch(error){
+  if(seq!==mSim.seq)return;
+  mSim.error=error&&error.message?error.message+'.':'Не удалось найти похожие утра.';
+  if(typeof handleAccessError==='function')handleAccessError(error);
+ }finally{
+  if(seq===mSim.seq){mSim.loading=false;renderMorningSim();}
+ }
+}
+const morningRefreshEl=$('morningSimRefresh');
+if(morningRefreshEl)morningRefreshEl.addEventListener('click',()=>{if(!mSim.loading)loadMorningSim(true);});
+const morningSimEl=$('morningSim');
+if(morningSimEl)morningSimEl.addEventListener('click',e=>{
+ if(e.target.closest('[data-retry]')&&mSim.error){loadMorningSim(true);return;}
+ const row=e.target.closest('.dn-row[data-mcase]');
+ if(row&&mSim.data&&mSim.data.cases&&mSim.data.cases.length)dpOpen(morningCaseSpecs(),Number(row.dataset.mcase),{noWrap:true});
+});
 /* сахар или инсулин изменились — расчёт устарел и пересчитается при следующем открытии вкладки */
 window.nightSimStale=function(){
- nSim.stale=true;
+ nSim.stale=true;mSim.stale=true;
  const scr=$('screen-night');
- if(scr&&scr.classList.contains('active'))loadNightSim(true);
+ if(scr&&scr.classList.contains('active')){loadNightSim(true);loadMorningSim(true);}
 };
 window.nightTabOpen=function(){
  loadNightSim(false);
+ loadMorningSim(false);
  if(window.ensureNightHistory)window.ensureNightHistory();
  window.refreshDayCards&&window.refreshDayCards(false);
 };
