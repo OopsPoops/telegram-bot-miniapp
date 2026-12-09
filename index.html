@@ -1202,6 +1202,21 @@ button.st-ico:active{transform:scale(.88)}
 .food-preview div{font-size:15px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
 .food-preview.empty div{color:var(--muted);font-weight:550}
 .food-actions{display:flex;gap:10px}
+.metric-latest-row{display:flex;align-items:center;gap:7px;min-width:0}
+.metric-latest-row .metric-latest{min-width:0}
+.cm-btn{position:relative;flex:none;width:24px;height:24px;border:0;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(125,135,170,.16);color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .25s cubic-bezier(.34,1.5,.4,1)}
+.cm-btn[hidden]{display:none}
+.cm-btn:active{transform:scale(.88)}
+.cm-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.cm-btn.has{background:rgba(82,103,232,.16);color:#5267e8}
+.cm-btn.has::after{content:"";position:absolute;top:-1px;right:-1px;width:8px;height:8px;border-radius:50%;background:#f0883e;box-shadow:0 0 0 2px var(--card,#fff)}
+.cm-text{display:block;width:100%;box-sizing:border-box;min-height:92px;border:1.5px solid var(--line);border-radius:15px;background:var(--input-bg);color:var(--input-text);font:inherit;font-size:16px;line-height:1.35;padding:12px 14px;resize:none;transition:border-color .2s}
+.cm-text:focus{outline:0;border-color:var(--teal)}
+.cm-text::placeholder{color:var(--muted)}
+.cm-count{margin:5px 3px 12px;text-align:right;font-size:11.5px;font-weight:650;color:var(--muted)}
+.cm-del{color:#d4543c}
+.cm-del[hidden]{display:none}
+.dp-food.cmt{font-style:italic}
 .food-skip{flex:none;height:50px;padding:0 20px;border:0;border-radius:16px;background:var(--input-bg);color:var(--muted);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .food-save{flex:1;height:50px;border:0;border-radius:16px;font:inherit;font-size:16px;font-weight:750;color:#fff;background:linear-gradient(135deg,#1f9f92,#3bc7b7);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 22px -12px rgba(32,169,155,.95);cursor:pointer;transition:transform .3s cubic-bezier(.34,1.5,.4,1),opacity .2s}
 .food-save:active{transform:scale(.97)}
@@ -1580,7 +1595,7 @@ button.st-ico:active{transform:scale(.88)}
 <div class="metric-icon ins-open" role="button" tabindex="0" aria-label="Сегодня: сахар и инсулин" title="Сегодня" onclick="openDayPager(0)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDayPager(0)}">🩸</div>
 <div class="metric-copy">
 <div class="metric-name">Сахар</div>
-<div class="metric-latest" id="sugarLatest">Последнее: <span class="metric-skeleton"></span></div>
+<div class="metric-latest-row"><div class="metric-latest" id="sugarLatest">Последнее: <span class="metric-skeleton"></span></div><button class="cm-btn" id="sugarCommentBtn" type="button" hidden onclick="openCommentSheet()" aria-label="Добавить комментарий к последнему сахару" title="Комментарий к сахару"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 016.5 3h11A2.5 2.5 0 0120 5.5v8a2.5 2.5 0 01-2.5 2.5H10l-4.2 3.6a.5.5 0 01-.8-.4V16.2A2.5 2.5 0 014 13.5z"/></svg></button></div>
 </div>
 <div class="metric-loading" id="sugarAverage" role="status" aria-label="Загрузка среднего сахара">
 <div class="metric-skeleton"></div>
@@ -2189,6 +2204,16 @@ button.st-ico:active{transform:scale(.88)}
 <div class="food-preview empty" id="foodPreview"></div>
 <div class="food-actions"><button class="food-skip" type="button" onclick="closeFoodSheet()">Пропустить</button><button class="food-save" id="foodSave" type="button" onclick="submitFood()">Записать</button></div>
 <div class="toast" id="foodToast"></div>
+</section>
+</div>
+
+<div class="food-backdrop" id="commentBackdrop" onclick="if(event.target===this)closeCommentSheet()">
+<section class="food-sheet" role="dialog" aria-modal="true" aria-labelledby="commentTitle">
+<div class="food-top"><div class="food-ico">💬</div><div><div class="food-title" id="commentTitle">Комментарий к сахару</div><div class="food-sub" id="commentSub"></div></div></div>
+<textarea class="cm-text" id="commentText" rows="3" maxlength="200" enterkeyhint="done" autocomplete="off" placeholder="Например: после прогулки, стресс, поздний перекус…" aria-label="Комментарий к сахару"></textarea>
+<div class="cm-count" id="commentCount">0/200</div>
+<div class="food-actions"><button class="food-skip cm-del" id="commentClear" type="button" hidden onclick="submitComment(true)">Удалить</button><button class="food-skip" type="button" onclick="closeCommentSheet()">Отмена</button><button class="food-save" id="commentSave" type="button" onclick="submitComment()">Сохранить</button></div>
+<div class="toast" id="commentToast"></div>
 </section>
 </div>
 
@@ -2985,7 +3010,8 @@ async function saveValue(type){
   uiHaptic('success');
   if(typeof window.nightSimStale==='function')window.nightSimStale();
   if(type==='sugar'){
-   renderLatestMeasurement('sugar',value.replace(',','.'),formatLatestTime(new Date()));
+   const entry=result&&result.entry; /* время записи — по серверу, оно нужно, чтобы найти строку для комментария */
+   renderLatestMeasurement('sugar',entry?String(entry.value):value.replace(',','.'),entry?entry.time:formatLatestTime(new Date()),entry);
    // Новый сахар — ищем аналоги заново (не ждём: сохранение от поиска не зависит).
    if(typeof window.insSimilarRefresh==='function')window.insSimilarRefresh();
    await refreshHomeAfterChange(type);
@@ -3809,8 +3835,8 @@ function applyHomeData(data){
  ['sugar','insulin'].forEach(type=>{
   const latest=data.latest&&data.latest[type];
   const el=document.getElementById(type==='sugar'?'sugarLatest':'insulinLatest');
-  if(latest)renderLatestMeasurement(type,latest.value,latest.time);
-  else if(el)el.textContent='Последнее: —';
+  if(latest)renderLatestMeasurement(type,latest.value,latest.time,latest);
+  else{if(el)el.textContent='Последнее: —';if(type==='sugar')setLatestSugar(null);}
  });
 }
 // После записи или отмены значения подтягиваем все плитки главной заново, чтобы они были актуальны
@@ -3854,6 +3880,7 @@ async function loadHomeCards(first){
    showMetricError(document.getElementById('nightFact'),true);
    renderMealCards(null);
    ['sugarLatest','insulinLatest'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Последнее: —';});
+   setLatestSugar(null);
    const yesterday=document.getElementById('nightYesterday');
    if(yesterday)yesterday.textContent='Вчера: —';
   }
@@ -4094,7 +4121,7 @@ function msBuildModel(measurements,nightMap,today){
   if(!(row.value>0))return;
   let day=days.get(row.dateKey);
   if(!day){day={sugars:[],shots:[],sumS:0,sumI:0};days.set(row.dateKey,day);}
-  const item={m:row.timeObj.minutes,t:row.timeObj.text,v:row.value};if(row.type!=='sugar'&&row.food)item.f=row.food;
+  const item=dpPick(row);
   if(row.type==='sugar'){day.sugars.push(item);day.sumS+=row.value;}
   else{day.shots.push(item);day.sumI+=row.value;}
  });
@@ -4975,7 +5002,7 @@ function openRangeDayPopup(k){
   const days=new Map(keys.map(key=>[key,{sugars:[],shots:[]}]));
   analyticsState.measurements.forEach(r=>{ // в окне показываем весь день целиком: сахар и инсулин
     const d=days.get(r.dateKey);
-    if(d)(r.type==='sugar'?d.sugars:d.shots).push(r.food&&r.type!=='sugar'?{m:r.timeObj.minutes,t:r.timeObj.text,v:r.value,f:r.food}:{m:r.timeObj.minutes,t:r.timeObj.text,v:r.value});
+    if(d)(r.type==='sugar'?d.sugars:d.shots).push(dpPick(r));
   });
   // «В цели»: только дни, где весь сахар за день был в целевом диапазоне
   if(k==='in')keys=keys.filter(key=>days.get(key).sugars.every(s=>rangeClass(s.v)==='in'));
@@ -5129,7 +5156,7 @@ function openMealDays(meal,part){
  const items=list.map(x=>{
   const p=x.key.split('-').map(Number),date=new Date(p[0],p[1]-1,p[2],12);
   const n=nightMap&&nightMap.get?nightMap.get(x.key):null;
-  const pick=r=>(r.food&&r.type!=='sugar'?{m:r.timeObj.minutes,t:r.timeObj.text,v:r.value,f:r.food}:{m:r.timeObj.minutes,t:r.timeObj.text,v:r.value});
+  const pick=dpPick;
   return {off:Math.round((date-today)/864e5),sugars:x.sugars.map(pick),shots:x.shots.map(pick),night:n?{value:n.value,approx:n.approx}:null,
    marks:new Set(['i:'+x.main.timeObj.text,'s:'+x[part].timeObj.text])};
  });
@@ -5183,7 +5210,7 @@ function openNightMorningPopup(k){
  if(!list.length)return;
  const nightMap=analyticsState.doses&&analyticsState.doses.night;
  const today=new Date();today.setHours(12,0,0,0);
- const pick=r=>(r.food&&r.type!=='sugar'?{m:r.timeObj.minutes,t:r.timeObj.text,v:r.value,f:r.food}:{m:r.timeObj.minutes,t:r.timeObj.text,v:r.value});
+ const pick=dpPick;
  const p2=n=>String(n).padStart(2,'0');
  const items=list.map(e=>{
   const evening=new Date(e.date);evening.setHours(12,0,0,0);evening.setDate(evening.getDate()-1); // вечер предыдущего дня и ночная доза
@@ -5386,12 +5413,77 @@ function formatLatestTime(date,time){
  if(time)return time;
  return date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',hour12:false});
 }
-function renderLatestMeasurement(type,value,time){
+/* ---- Комментарий к последнему сахару (лист sugar, столбец E): кнопка на карточке сахара и шторка ввода ---- */
+let latestSugar=null,commentBusy=false;
+function setLatestSugar(entry){
+ latestSugar=entry&&entry.date&&entry.time?entry:null;
+ const button=document.getElementById('sugarCommentBtn');
+ if(!button)return;
+ const has=!!(latestSugar&&latestSugar.comment);
+ button.hidden=!latestSugar;
+ button.classList.toggle('has',has);
+ button.title=has?'Комментарий: '+latestSugar.comment:'Комментарий к сахару';
+ button.setAttribute('aria-label',has?'Изменить комментарий к последнему сахару':'Добавить комментарий к последнему сахару');
+}
+function updateCommentCount(){
+ const text=document.getElementById('commentText'),count=document.getElementById('commentCount');
+ if(text&&count)count.textContent=text.value.length+'/200';
+}
+function openCommentSheet(){
+ if(!latestSugar)return;
+ const text=document.getElementById('commentText');
+ document.getElementById('commentSub').textContent=String(latestSugar.value).replace('.',',')+' ммоль/л · '+latestSugar.time;
+ text.value=latestSugar.comment||'';
+ updateCommentCount();
+ document.getElementById('commentClear').hidden=!latestSugar.comment;
+ const save=document.getElementById('commentSave');
+ save.textContent='Сохранить';save.disabled=false;
+ setToast(document.getElementById('commentToast'),'');
+ document.getElementById('commentBackdrop').classList.add('visible');
+ setTimeout(()=>{try{text.focus();text.setSelectionRange(text.value.length,text.value.length);}catch(e){}},150);
+}
+function closeCommentSheet(){
+ if(commentBusy)return;
+ document.getElementById('commentBackdrop').classList.remove('visible');
+ const text=document.getElementById('commentText');
+ if(text)text.blur();
+}
+async function submitComment(clear){
+ if(!latestSugar||commentBusy)return;
+ const text=clear===true?'':document.getElementById('commentText').value.replace(/\s+/g,' ').trim().slice(0,200);
+ if(!text&&!latestSugar.comment){closeCommentSheet();return;}   /* писать нечего и стирать нечего */
+ const toast=document.getElementById('commentToast'),save=document.getElementById('commentSave');
+ commentBusy=true;save.disabled=true;save.textContent=clear===true?'Удаляю…':'Сохраняю…';
+ setToast(toast,'');
+ try{
+  const result=await api('sugar_comment_set',{entry:{date:latestSugar.date,time:latestSugar.time,value:latestSugar.value},comment:text});
+  latestSugar.comment=(result&&result.comment)||'';
+  setLatestSugar(latestSugar);
+  invalidateHistoryWindow();   /* окна дня и графики перечитают данные вместе с комментарием */
+  uiHaptic('success');
+  save.textContent=clear===true?'Удалено ✓':'Сохранено ✓';
+  commentBusy=false;
+  setTimeout(closeCommentSheet,500);
+ }catch(error){
+  commentBusy=false;save.disabled=false;save.textContent='Сохранить';
+  setToast(toast,'Не удалось сохранить: '+error.message,'error');
+  uiHaptic('error');
+  handleAccessError(error);
+ }
+}
+(function(){
+ const text=document.getElementById('commentText');
+ if(!text)return;
+ text.addEventListener('input',updateCommentCount);
+ text.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitComment();}});
+})();
+function renderLatestMeasurement(type,value,time,extra){
  const element=document.getElementById(type==='sugar'?'sugarLatest':'insulinLatest');
  if(!element)return;
  const unit=type==='insulin'?' ед.':'';
  element.textContent=`Последнее: ${String(value).replace('.',',')}${unit} в ${time||formatLatestTime(new Date())}`;
  element.hidden=false;
+ if(type==='sugar')setLatestSugar(extra&&extra.date?{date:extra.date,time:time||formatLatestTime(new Date()),value,comment:extra.comment||''}:null);
 }
 async function loadNightYesterday(){
  const element=document.getElementById('nightYesterday');
@@ -5419,14 +5511,16 @@ async function loadLatestMeasurements(){
    const latest=rows.filter(row=>row.type===type&&row.dateKey===today).at(-1);
    const element=document.getElementById(type==='sugar'?'sugarLatest':'insulinLatest');
    if(latest){
-    renderLatestMeasurement(type,latest.value,latest.timeObj.text);
+    renderLatestMeasurement(type,latest.value,latest.timeObj.text,{date:latest.date,comment:latest.comment});
    }else if(element){
     element.textContent='Последнее: —';
+    if(type==='sugar')setLatestSugar(null);
    }
   });
  }catch(error){
   console.error('Ошибка загрузки последних измерений:',error);
   ['sugarLatest','insulinLatest'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Последнее: —';});
+  setLatestSugar(null);
   handleAccessError(error);
  }
 }
@@ -7453,7 +7547,7 @@ function index(h){
  h.rows.forEach(r=>{
   const m=r.type==='sugar'?sugar:ins;
   if(!m.has(r.dateKey))m.set(r.dateKey,[]);
-  m.get(r.dateKey).push(r.food&&r.type!=='sugar'?{m:r.timeObj.minutes,t:r.timeObj.text,v:r.value,f:r.food}:{m:r.timeObj.minutes,t:r.timeObj.text,v:r.value});
+  m.get(r.dateKey).push(dpPick(r));
  });
  return {sugar,ins,night:h.doses.night};
 }
@@ -7752,13 +7846,15 @@ function metricTouchEnd(e){
 /* ===== Окно дня: сахар и инсулин в одном списке по времени; можно листать несколько дней ===== */
 const dpState={specs:[],idx:0};
 function dpWeekday(text){const p=String(text).split('.').map(Number);return WD[new Date(p[2],p[1]-1,p[0]).getDay()]||'';}
-function dpItems(list){return (list||[]).map(x=>{const p=String(x.time).split(':').map(Number);return x.food?{m:p[0]*60+p[1],t:x.time,v:x.value,f:x.food}:{m:p[0]*60+p[1],t:x.time,v:x.value};});}
+function dpItems(list){return (list||[]).map(x=>{const p=String(x.time).split(':').map(Number);const o={m:p[0]*60+p[1],t:x.time,v:x.value};if(x.food)o.f=x.food;if(x.comment)o.c=x.comment;return o;});}
+/* элемент окна дня из строки истории: у сахара — комментарий (c), у инсулина — еда (f) */
+function dpPick(r){const o={m:r.timeObj.minutes,t:r.timeObj.text,v:r.value};if(r.type==='sugar'){if(r.comment)o.c=r.comment;}else if(r.food)o.f=r.food;return o;}
 function dpHtml(spec,multi){
  const t=target();
  const sugars=spec.sugars.slice().sort((a,b)=>a.m-b.m),shots=spec.shots.slice().sort((a,b)=>a.m-b.m);
  const avg=sugars.length?sugars.reduce((a,x)=>a+x.v,0)/sugars.length:null;
  const sum=shots.reduce((a,x)=>a+x.v,0);
- const cell=(x,fmt)=>{const f=x&&(x.f||x.food);return x?'<div class="dp-c'+(f?' has-food':'')+'"><span class="dp-t">'+x.t+'</span>'+fmt(x)+(f?'<div class="dp-food" onclick="event.stopPropagation();this.classList.toggle(\'open\')">'+escapeHtml(f)+'</div>':'')+'</div>':'<div class="dp-c"></div>';};
+ const cell=(x,fmt,sugar)=>{const f=x&&(sugar?(x.c||x.comment):(x.f||x.food));return x?'<div class="dp-c'+(f?' has-food':'')+'"><span class="dp-t">'+x.t+'</span>'+fmt(x)+(f?'<div class="dp-food'+(sugar?' cmt':'')+'" onclick="event.stopPropagation();this.classList.toggle(\'open\')">'+escapeHtml(f)+'</div>':'')+'</div>':'<div class="dp-c"></div>';};
  /* инсулин ставим на одну строку с ближайшим по времени сахаром (до часа в обе стороны) */
  const pairs=[],near=[];
  sugars.forEach((sg,si)=>shots.forEach((sh,hi)=>{const dd=Math.abs(sh.m-sg.m);if(dd<=60)near.push({si,hi,dd});}));
@@ -7770,7 +7866,7 @@ function dpHtml(spec,multi){
  pairs.sort((a,b)=>a.m-b.m);
  const sugarFmt=x=>'<b class="dp-v '+cls(x.v,t)+'">'+fs(x.v)+'</b>';
  const insFmt=x=>'<b class="dp-v">'+fmtDose(x.v)+'<small> ед.</small></b>';
- const timeline=spec.loading?'<div class="dp-empty busy">'+(spec.loadingText||'Ищу похожие случаи…')+'</div>':pairs.length?pairs.map(p=>'<div class="dp-pair'+(p.i&&(p.i.f||p.i.food)?' has-food':'')+(spec.mark&&p.s&&p.s.t===spec.mark?' mark':'')+(spec.hl&&p.s&&cls(p.s.v,t)===spec.hl?' hl hl-'+spec.hl:'')+(spec.hlSet&&((p.s&&spec.hlSet.has('s:'+p.s.t))||(p.i&&spec.hlSet.has('i:'+p.i.t)))?' hl hl-'+(spec.hlTone||'nt'):'')+'">'+cell(p.s,sugarFmt)+cell(p.i,insFmt)+'</div>').join(''):'<div class="dp-empty">'+(spec.emptyText||'нет записей за этот день')+'</div>';
+ const timeline=spec.loading?'<div class="dp-empty busy">'+(spec.loadingText||'Ищу похожие случаи…')+'</div>':pairs.length?pairs.map(p=>'<div class="dp-pair'+((p.i&&(p.i.f||p.i.food))||(p.s&&(p.s.c||p.s.comment))?' has-food':'')+(spec.mark&&p.s&&p.s.t===spec.mark?' mark':'')+(spec.hl&&p.s&&cls(p.s.v,t)===spec.hl?' hl hl-'+spec.hl:'')+(spec.hlSet&&((p.s&&spec.hlSet.has('s:'+p.s.t))||(p.i&&spec.hlSet.has('i:'+p.i.t)))?' hl hl-'+(spec.hlTone||'nt'):'')+'">'+cell(p.s,sugarFmt,true)+cell(p.i,insFmt)+'</div>').join(''):'<div class="dp-empty">'+(spec.emptyText||'нет записей за этот день')+'</div>';
  const night=spec.night;
  const foot=[avg!==null?'ср. сахар '+fs(avg):'',shots.length?'Σ инсулин '+fmtDose(sum)+' ед.':'',night?'🌙 ночной '+(night.approx?'≈':'')+fmtDose(night.value)+' ед.':''].filter(Boolean).join(' · ');
  return '<section class="dp'+(spec.sumHtml?' has-sum':'')+'" role="dialog" aria-modal="true" aria-label="Сахар и инсулин за день">'
