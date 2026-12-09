@@ -1208,7 +1208,7 @@ button.st-ico:active{transform:scale(.88)}
 .cm-btn[hidden]{display:none}
 .cm-btn:active{transform:scale(.88)}
 .cm-btn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
-.cm-btn.has{background:rgba(82,103,232,.16);color:#5267e8}
+.cm-btn.has{background:rgba(var(--glow),.16);color:rgb(var(--glow))}   /* цвет карточки сахара */
 .cm-btn.has::after{content:"";position:absolute;top:-1px;right:-1px;width:8px;height:8px;border-radius:50%;background:#f0883e;box-shadow:0 0 0 2px var(--card,#fff)}
 .cm-text{display:block;width:100%;box-sizing:border-box;min-height:92px;border:1.5px solid var(--line);border-radius:15px;background:var(--input-bg);color:var(--input-text);font:inherit;font-size:16px;line-height:1.35;padding:12px 14px;resize:none;transition:border-color .2s}
 .cm-text:focus{outline:0;border-color:var(--teal)}
@@ -1216,7 +1216,6 @@ button.st-ico:active{transform:scale(.88)}
 .cm-count{margin:5px 3px 12px;text-align:right;font-size:11.5px;font-weight:650;color:var(--muted)}
 .cm-del{color:#d4543c}
 .cm-del[hidden]{display:none}
-.dp-food.cmt{font-style:italic}
 .food-skip{flex:none;height:50px;padding:0 20px;border:0;border-radius:16px;background:var(--input-bg);color:var(--muted);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .food-save{flex:1;height:50px;border:0;border-radius:16px;font:inherit;font-size:16px;font-weight:750;color:#fff;background:linear-gradient(135deg,#1f9f92,#3bc7b7);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 12px 22px -12px rgba(32,169,155,.95);cursor:pointer;transition:transform .3s cubic-bezier(.34,1.5,.4,1),opacity .2s}
 .food-save:active{transform:scale(.97)}
@@ -7640,16 +7639,17 @@ function nightCaseRow(c,t,attr){
   late:(c.late||[]).map(x=>({t:x.time,v:x.value})),attr},t); /* 💉 — подколка перед ночным, как в статистике */
 }
 const NIGHT_STEP=10,NIGHT_LIMIT=120; /* по умолчанию 10 дней; «Ещё» добавляет по 10, «Свернуть всё» возвращает к 10 */
-let nightDays=NIGHT_STEP;
+let nightDays=NIGHT_STEP,nightShownOffs=[]; /* смещения дней, показанных в списке (новые первыми): по ним листается окно дня */
 function renderNightStats(ix,t){
  const body=$('nightStatsBody');
  if(!body)return;
- const rows=[];
+ const rows=[],shownOffs=[];
  let blockHas=false; /* есть ли строки в последних добавленных 10 днях: если нет, глубже данных уже нет */
  const loaded=(hist&&hist.days)||DAYS;
  // строка за день E берёт вечер дня E и утро E+1; за границей загруженного окна данных нет вовсе,
  // поэтому там остался бы «полупустой» ряд только с утренним замером — такие дни не рисуем
- for(let o=0;o>-nightDays&&o>=-(loaded-1);o--){const r=nightRow(o,ix,t,o===0);if(r){rows.push(r);if(o<=-(nightDays-NIGHT_STEP))blockHas=true;}}
+ for(let o=0;o>-nightDays&&o>=-(loaded-1);o--){const r=nightRow(o,ix,t,o===0);if(r){rows.push(r);shownOffs.push(o);if(o<=-(nightDays-NIGHT_STEP))blockHas=true;}}
+ nightShownOffs=shownOffs;
  const pending=loaded<Math.min(NIGHT_LIMIT+1,nightDays+1);
  const more=!pending&&nightDays<NIGHT_LIMIT&&blockHas?'<button type="button" class="ns-more" data-ns="more">Ещё '+NIGHT_STEP+'</button>':'';
  const fold=nightDays>NIGHT_STEP?'<button type="button" class="ns-collapse" data-ns="collapse">Свернуть всё</button>':'';
@@ -7682,7 +7682,11 @@ if(nightBodyEl)nightBodyEl.addEventListener('click',e=>{
  if(act){setNightDays(act.dataset.ns==='more'?nightDays+NIGHT_STEP:NIGHT_STEP);return;}
  const row=e.target.closest('.dn-row[data-off]');
  if(!row||!hist)return;
- openDayPopup(Number(row.dataset.off),{night:true});
+ /* окно дня листается по дням из списка статистики: ‹ ведёт к более старым, › к более новым */
+ const off=Number(row.dataset.off),at=nightShownOffs.indexOf(off);
+ if(at<0){openDayPopup(off,{night:true});return;}
+ const specs=nightShownOffs.slice().reverse().map(o=>()=>daySpec(o,{night:true}));
+ dpOpen(specs,nightShownOffs.length-1-at,{noWrap:true});
 });
 /* страницы дней — ровно такой же высоты, как главная карточка, поэтому экран не прыгает */
 let rerenderTimer=0;
