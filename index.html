@@ -1341,6 +1341,9 @@ button.st-ico:active{transform:scale(.88)}
 #nightSim[data-mode="evening"] .sim-sw::before{transform:translateX(100%)}
 .sim-sw button{display:grid;place-items:center;border:0;padding:0;background:transparent;font-size:14px;line-height:1;opacity:.45;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .3s,transform .45s cubic-bezier(.34,1.5,.4,1)}
 .sim-sw button.active{opacity:1;transform:scale(1.12)}
+.sim-stack{display:grid}
+.sim-stack>div{grid-area:1/1;min-width:0}
+.sim-stack>.sim-off{visibility:hidden;pointer-events:none}
 .ms-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
 .ms-chip{font-size:12px;font-weight:650;padding:5px 10px;border-radius:999px;background:rgba(125,135,170,.14);color:var(--text);font-variant-numeric:tabular-nums}
 .ms-chip b{font-weight:800}
@@ -1770,9 +1773,12 @@ button.st-ico:active{transform:scale(.88)}
 <section class="metric ns-card" id="nightSim" data-mode="evening" aria-live="polite">
 <div class="ns-head"><button class="ns-ico ns-refresh" type="button" id="nightSimRefresh" aria-label="Пересчитать" title="Пересчитать">🔎</button><div class="ns-hcopy"><div class="ns-title" id="simTitle">Похожие вечера</div><div class="ns-sub" id="nightSimSub"></div><div class="ns-sub" id="morningSimSub" style="display:none"></div></div>
 <div class="sim-sw" id="simMode" role="group" aria-label="Утро или вечер"><button type="button" data-mode="morning" aria-label="Утро" title="Утро">☀️</button><button type="button" data-mode="evening" class="active" aria-label="Вечер" title="Вечер">🌙</button></div></div>
+<!-- Обе части лежат друг на друге в одной ячейке: карточка всегда высотой с более высокую, поэтому при переключении экран не прыгает -->
+<div class="sim-stack">
 <div id="nightSimBody"><div class="ns-note busy">Ищу похожие вечера…</div></div>
 <!-- Похожее утро: тот же сахар утром и та же ночная накануне; при какой подколке следующий замер был в норме -->
-<div class="ms-body" id="morningSimBody" style="display:none"><div class="ns-note busy">Ищу похожие утра…</div></div>
+<div class="ms-body sim-off" id="morningSimBody" aria-hidden="true"><div class="ns-note busy">Ищу похожие утра…</div></div>
+</div>
 </section>
 </section>
 <section class="screen" id="screen-graphs">
@@ -8457,8 +8463,9 @@ function setSimMode(mode,manual){
  const card=$('nightSim');if(card)card.dataset.mode=mode; /* ползунок переключателя */
  document.querySelectorAll('#simMode button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
  const show=(id,on)=>{const el=$(id);if(el)el.style.display=on?'':'none';};
- show('nightSimBody',!morning);show('nightSimSub',!morning);
- show('morningSimBody',morning);show('morningSimSub',morning);
+ const off=(id,v)=>{const el=$(id);if(el){el.classList.toggle('sim-off',v);el.setAttribute('aria-hidden',v?'true':'false');}};
+ off('nightSimBody',morning);off('morningSimBody',!morning); /* скрытая часть остаётся в разметке и держит высоту карточки */
+ show('nightSimSub',!morning);show('morningSimSub',morning);
  const title=$('simTitle');if(title)title.textContent=morning?'Похожее утро':'Похожие вечера';
  const rf=$('nightSimRefresh');
  if(rf){rf.textContent=morning?'🌅':'🔎';rf.setAttribute('aria-label',morning?'Пересчитать похожее утро':'Пересчитать похожие вечера');}
