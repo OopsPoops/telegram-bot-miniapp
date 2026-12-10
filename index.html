@@ -1335,6 +1335,12 @@ button.st-ico:active{transform:scale(.88)}
 .ms-body .dn-head span{padding-left:0!important}
 .ms-body .dn-nt b{font-size:14px;font-weight:750;color:var(--muted)}
 .ms-body .dn-nt span{font-size:10.5px}
+.sim-sw{position:relative;isolation:isolate;flex:none;display:grid;grid-template-columns:1fr 1fr;width:64px;height:32px;padding:3px;border-radius:99px;background:rgba(125,135,170,.15);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.sim-sw:active{transform:scale(.93)}
+.sim-sw::before{content:"";position:absolute;z-index:-1;top:3px;left:3px;width:calc(50% - 3px);height:calc(100% - 6px);border-radius:99px;background:var(--card);box-shadow:0 1px 5px rgba(20,30,70,.22);transition:transform .55s cubic-bezier(.34,1.45,.4,1)}
+#nightSim[data-mode="evening"] .sim-sw::before{transform:translateX(100%)}
+.sim-sw button{display:grid;place-items:center;border:0;padding:0;background:transparent;font-size:14px;line-height:1;opacity:.45;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:opacity .3s,transform .45s cubic-bezier(.34,1.5,.4,1)}
+.sim-sw button.active{opacity:1;transform:scale(1.12)}
 .ms-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
 .ms-chip{font-size:12px;font-weight:650;padding:5px 10px;border-radius:999px;background:rgba(125,135,170,.14);color:var(--text);font-variant-numeric:tabular-nums}
 .ms-chip b{font-weight:800}
@@ -1761,9 +1767,9 @@ button.st-ico:active{transform:scale(.88)}
 <div id="nightStatsBody"></div>
 </section>
 <!-- Похожие вечера: за 30 дней — та же сумма короткого за день, ночью без низких, утром сахар в цели -->
-<section class="metric ns-card" id="nightSim" aria-live="polite">
+<section class="metric ns-card" id="nightSim" data-mode="evening" aria-live="polite">
 <div class="ns-head"><button class="ns-ico ns-refresh" type="button" id="nightSimRefresh" aria-label="Пересчитать" title="Пересчитать">🔎</button><div class="ns-hcopy"><div class="ns-title" id="simTitle">Похожие вечера</div><div class="ns-sub" id="nightSimSub"></div><div class="ns-sub" id="morningSimSub" style="display:none"></div></div>
-<div class="ns-range" id="simMode" role="tablist" aria-label="Утро или вечер"><button type="button" data-mode="evening" class="active">Вечер</button><button type="button" data-mode="morning">Утро</button></div></div>
+<div class="sim-sw" id="simMode" role="group" aria-label="Утро или вечер"><button type="button" data-mode="morning" aria-label="Утро" title="Утро">☀️</button><button type="button" data-mode="evening" class="active" aria-label="Вечер" title="Вечер">🌙</button></div></div>
 <div id="nightSimBody"><div class="ns-note busy">Ищу похожие вечера…</div></div>
 <!-- Похожее утро: тот же сахар утром и та же ночная накануне; при какой подколке следующий замер был в норме -->
 <div class="ms-body" id="morningSimBody" style="display:none"><div class="ns-note busy">Ищу похожие утра…</div></div>
@@ -3974,6 +3980,8 @@ function parseHistoryDate(value){
   }
   return null;
 }
+/* элемент окна дня из строки истории: у сахара — комментарий (c), у инсулина — еда (f). Нужна и графикам, и окнам дня */
+function dpPick(r){const o={m:r.timeObj.minutes,t:r.timeObj.text,v:r.value};if(r.type==='sugar'){if(r.comment)o.c=r.comment;}else if(r.food)o.f=r.food;return o;}
 function dateKey(date){
   return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
 }
@@ -4926,7 +4934,9 @@ function openRangeCalendar(target='range'){
  let from=cur?new Date(cur.from):null,to=cur?new Date(cur.to):null;
  if(from)from.setHours(0,0,0,0);if(to)to.setHours(0,0,0,0);
  if(target==='docdate'){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(document.getElementById('docDate')?.value||'');if(m){from=new Date(+m[1],+m[2]-1,+m[3]);to=new Date(from);}} /* дата визита: подсвечиваем выбранную */
- const shown=new Date((to||today).getFullYear(),(to||today).getMonth(),1);
+ const resume=target==='day'&&window.calResume?window.calResume:null; /* вернулись из окна дня: тот же месяц, что был открыт */
+ window.calResume=null;
+ const shown=resume?new Date(resume.y,resume.m,1):new Date((to||today).getFullYear(),(to||today).getMonth(),1);
  const MONTHS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
  const el=document.createElement('div');el.id='rangeCal';el.className='dp-backdrop';
  document.body.appendChild(el);
@@ -4978,7 +4988,7 @@ function openRangeCalendar(target='range'){
   if(day&&!day.disabled){
    const d=new Date(Number(day.dataset.t));
    if(target==='docdate'){closeRangeCalendar(true);setDoctorDate(d);return;}
-   if(target==='day'){closeRangeCalendar(true);openDayFromCalendar(Math.round((d-today)/864e5));return;} /* «Календарь» на главной: один день → окно дня */
+   if(target==='day'){window.calResume={y:shown.getFullYear(),m:shown.getMonth()};closeRangeCalendar(true);openDayFromCalendar(Math.round((d-today)/864e5),true);return;} /* «Календарь» на главной: один день → окно дня */
    if(!from||(from&&to)){from=d;to=null;}
    else if(d<from){to=from;from=d;}
    else to=d;
@@ -7873,8 +7883,7 @@ function metricTouchEnd(e){
 const dpState={specs:[],idx:0};
 function dpWeekday(text){const p=String(text).split('.').map(Number);return WD[new Date(p[2],p[1]-1,p[0]).getDay()]||'';}
 function dpItems(list){return (list||[]).map(x=>{const p=String(x.time).split(':').map(Number);const o={m:p[0]*60+p[1],t:x.time,v:x.value};if(x.food)o.f=x.food;if(x.comment)o.c=x.comment;return o;});}
-/* элемент окна дня из строки истории: у сахара — комментарий (c), у инсулина — еда (f) */
-function dpPick(r){const o={m:r.timeObj.minutes,t:r.timeObj.text,v:r.value};if(r.type==='sugar'){if(r.comment)o.c=r.comment;}else if(r.food)o.f=r.food;return o;}
+
 function dpHtml(spec,multi){
  const t=target();
  const sugars=spec.sugars.slice().sort((a,b)=>a.m-b.m),shots=spec.shots.slice().sort((a,b)=>a.m-b.m);
@@ -7943,6 +7952,7 @@ function dpNav(delta){
 }
 function closeDayPopup(){
  const el=$('dayPopup');
+ dpState.reopenCal=false;
  if(!el)return;
  el.classList.remove('visible');
  if(dpState.calDays){DAYS=dpState.calDays;dpState.calDays=0;} /* вернуть обычное окно истории после «Календаря» */
@@ -7965,7 +7975,12 @@ function dpOpen(specs,idx,opts){
  el._onKey=e=>{if(e.key==='Escape')closeDayPopup();else if(e.key==='ArrowLeft')dpNav(-1);else if(e.key==='ArrowRight')dpNav(1);};
  document.addEventListener('keydown',el._onKey);
  el.addEventListener('click',e=>{
-  if(e.target===el||e.target.closest('.dp-close')){closeDayPopup();return;}
+  if(e.target===el||e.target.closest('.dp-close')){
+   const back=dpState.reopenCal&&e.target!==el; /* ✕ — назад в календарь, чтобы выбрать другой день */
+   closeDayPopup();
+   if(back)openRangeCalendar('day');
+   return;
+  }
   if(e.target.closest('.dp-prev')){dpNav(-1);return;}
   if(e.target.closest('.dp-next')){dpNav(1);}
  });
@@ -8115,7 +8130,8 @@ window.openDayPager=function(off){
 
 /* Кнопка «Календарь» на главной: выбранный день открывается в том же окне дня; стрелки листают вперёд и назад от него.
    Для далёких дат окно истории временно расширяется (до года), при закрытии окна возвращается обычное. */
-window.openDayFromCalendar=function(off){
+window.openDayFromCalendar=function(off,fromCalendar){
+ dpState.reopenCal=!!fromCalendar; /* ✕ в окне дня вернёт в календарь, тап мимо окна — на главный экран */
  off=Math.min(0,Math.trunc(Number(off)||0));
  const need=Math.min(365,-off+15); /* выбранный день и запас, чтобы листать назад */
  if(DAYS<need){if(!dpState.calDays)dpState.calDays=DAYS;DAYS=need;}
@@ -8438,6 +8454,7 @@ function setSimMode(mode,manual){
  if(manual)simManual=true;
  simMode=mode;
  const morning=mode==='morning';
+ const card=$('nightSim');if(card)card.dataset.mode=mode; /* ползунок переключателя */
  document.querySelectorAll('#simMode button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
  const show=(id,on)=>{const el=$(id);if(el)el.style.display=on?'':'none';};
  show('nightSimBody',!morning);show('nightSimSub',!morning);
