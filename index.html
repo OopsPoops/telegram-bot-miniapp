@@ -1746,7 +1746,7 @@ button.st-ico:active{transform:scale(.88)}
 </div>
 </div>
 <div class="input-row">
-<input class="value-input" id="nightInput" type="text" inputmode="decimal" placeholder="Еще не скоро" aria-label="Новое ночное значение">
+<input class="value-input" id="nightInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" placeholder="Еще не скоро" aria-label="Новое ночное значение">
 <button class="undo-button" type="button" onclick="undoValue('fact')" aria-label="Отменить последнюю запись ночного значения" title="Отменить последнюю запись">↩︎</button>
 <button class="save-button" onclick="saveValue('fact')">Сохранить</button>
 </div>
@@ -2982,6 +2982,11 @@ function showSaveSuccess(button){
  }
  button._savedTimer=setTimeout(()=>{button.classList.remove('saved');button.textContent='Сохранить';},1600);
 }
+(function(){ /* ночная доза — только целые числа: запятая, точка и буквы не вводятся */
+ const input=document.getElementById('nightInput');
+ if(!input)return;
+ input.addEventListener('input',()=>{const clean=input.value.replace(/\D+/g,'').slice(0,2);if(clean!==input.value)input.value=clean;});
+})();
 async function saveValue(type){
  const input=document.getElementById(type==='sugar'?'sugarInput':type==='fact'?'nightInput':'insulinInput');
  const toast=document.getElementById(type==='sugar'?'sugarToast':type==='fact'?'nightToast':'insulinToast');
@@ -3003,8 +3008,8 @@ async function saveValue(type){
   setToast(toast,'Введи целое число от 0 до 15.','error');
   return;
  }
- if(type==='fact'&&!/^\d+([.,]\d{1,2})?$/.test(value)){
-  setToast(toast,'Введи число, например 11 или 2,5.','error');
+ if(type==='fact'&&!/^\d{1,2}$/.test(value)){
+  setToast(toast,'Введи целое число, например 11.','error');
   return;
  }
  button.disabled=true;
@@ -9313,7 +9318,25 @@ window.refreshDigest=function(){
   sugg.hidden=!showSugg;
   sugg.classList.toggle('away',away);
   sugg.innerHTML=showSugg?SUGGEST.map(text=>'<button class="chat-chip" type="button" data-act="sugg">'+esc(text)+'</button>').join(''):'';
-  if(!keepScroll)requestAnimationFrame(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}));
+  if(keepScroll==='question')scrollToQuestion(log);
+  else if(!keepScroll){
+   log.style.paddingBottom='';
+   requestAnimationFrame(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'}));
+  }
+ }
+ /* После отправки вопроса экран ставим так, чтобы вопрос оказался вверху: ответ появится прямо под ним,
+    а дальше его листают вниз. Если ниже вопроса мало места, на время добавляем пустой отступ. */
+ function scrollToQuestion(log){
+  const mine=log.querySelectorAll('.chat-msg.u');
+  const last=mine[mine.length-1];
+  if(!last)return;
+  log.style.paddingBottom='';
+  const head=document.querySelector('#screen-chat .doctor-head');
+  const offset=(head?head.getBoundingClientRect().bottom:90)+8;
+  const top=last.getBoundingClientRect().top+window.scrollY-offset;
+  const lack=top+window.innerHeight-document.documentElement.scrollHeight;
+  if(lack>0)log.style.paddingBottom=(180+lack)+'px';
+  requestAnimationFrame(()=>window.scrollTo({top:Math.max(0,top),behavior:'smooth'}));
  }
  function copyText(text,button){
   const done=()=>{const old=button.textContent;button.textContent='Скопировано';setTimeout(()=>{button.textContent=old;},1400);};
@@ -9352,7 +9375,7 @@ window.refreshDigest=function(){
   const d=openDialog()||newDialog();
   d.msgs.push({r:'u',text,ts:Date.now()});
   d.last=Date.now();
-  busy=true;render();
+  busy=true;render('question'); /* вопрос поднимается вверх экрана, ответ появится под ним */
   let res;
   try{
    const extra=action==='chat_ask'?{question:text,history:history(d)}:{label:text};
@@ -9364,7 +9387,7 @@ window.refreshDigest=function(){
   const answers=res&&res.type==='multi'&&Array.isArray(res.results)?res.results:[res]; /* два вопроса в одном — два ответа */
   answers.forEach((answer,i)=>d.msgs.push({r:'b',ts:Date.now()+i,res:answer}));
   d.last=Date.now();
-  armIdle();render();
+  armIdle();render(true); /* экран не двигаем: начало ответа остаётся под вопросом */
  }
  function fitInput(){
   const el=$('chatInput');
