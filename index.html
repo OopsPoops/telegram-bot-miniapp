@@ -1331,9 +1331,10 @@ button.st-ico:active{transform:scale(.88)}
 #nightStatsBody .dn-row[data-off]:active,#nightSimBody .dn-row[data-case]:active{background:var(--nav-active)}
 #morningSimBody .dn-row[data-mcase]{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:10px;transition:background .15s}
 #morningSimBody .dn-row[data-mcase]:active{background:var(--nav-active)}
-.ms-card .dn-head span{padding-left:0!important}
-.ms-card .dn-nt b{font-size:14px;font-weight:750;color:var(--muted)}
-.ms-card .dn-nt span{font-size:10.5px}
+.ms-body .dn-head,.ms-body .dn-row{grid-template-columns:46px 46px repeat(3,minmax(0,1fr))}
+.ms-body .dn-head span{padding-left:0!important}
+.ms-body .dn-nt b{font-size:14px;font-weight:750;color:var(--muted)}
+.ms-body .dn-nt span{font-size:10.5px}
 .ms-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
 .ms-chip{font-size:12px;font-weight:650;padding:5px 10px;border-radius:999px;background:rgba(125,135,170,.14);color:var(--text);font-variant-numeric:tabular-nums}
 .ms-chip b{font-weight:800}
@@ -1761,13 +1762,11 @@ button.st-ico:active{transform:scale(.88)}
 </section>
 <!-- Похожие вечера: за 30 дней — та же сумма короткого за день, ночью без низких, утром сахар в цели -->
 <section class="metric ns-card" id="nightSim" aria-live="polite">
-<div class="ns-head"><button class="ns-ico ns-refresh" type="button" id="nightSimRefresh" aria-label="Пересчитать похожие вечера" title="Пересчитать">🔎</button><div class="ns-hcopy"><div class="ns-title">Похожие вечера</div><div class="ns-sub" id="nightSimSub"></div></div></div>
+<div class="ns-head"><button class="ns-ico ns-refresh" type="button" id="nightSimRefresh" aria-label="Пересчитать" title="Пересчитать">🔎</button><div class="ns-hcopy"><div class="ns-title" id="simTitle">Похожие вечера</div><div class="ns-sub" id="nightSimSub"></div><div class="ns-sub" id="morningSimSub" style="display:none"></div></div>
+<div class="ns-range" id="simMode" role="tablist" aria-label="Утро или вечер"><button type="button" data-mode="evening" class="active">Вечер</button><button type="button" data-mode="morning">Утро</button></div></div>
 <div id="nightSimBody"><div class="ns-note busy">Ищу похожие вечера…</div></div>
-</section>
 <!-- Похожее утро: тот же сахар утром и та же ночная накануне; при какой подколке следующий замер был в норме -->
-<section class="metric ns-card ms-card" id="morningSim" aria-live="polite">
-<div class="ns-head"><button class="ns-ico ns-refresh" type="button" id="morningSimRefresh" aria-label="Пересчитать похожее утро" title="Пересчитать">🌅</button><div class="ns-hcopy"><div class="ns-title">Похожее утро</div><div class="ns-sub" id="morningSimSub"></div></div></div>
-<div id="morningSimBody"><div class="ns-note busy">Ищу похожие утра…</div></div>
+<div class="ms-body" id="morningSimBody" style="display:none"><div class="ns-note busy">Ищу похожие утра…</div></div>
 </section>
 </section>
 <section class="screen" id="screen-graphs">
@@ -4905,12 +4904,13 @@ function saveDosePeriod(){
 })();
 /* при запуске приводим период сахара и инсулина / ночного к одному значению (пользовательский период в приоритете) */
 try{syncRangeDose(document.getElementById('range-period')?.value!=='custom'&&document.getElementById('dose-period')?.value==='custom'?'dose':'range');}catch(e){}
-function closeRangeCalendar(){
+function closeRangeCalendar(immediate){
  const el=document.getElementById('rangeCal');
  if(!el)return;
+ el._closed=true; /* закрытый календарь не перерисовывается и не подгружает данные */
  el.classList.remove('visible');
  document.body.style.overflow=el._bodyOverflow||'';
- setTimeout(()=>el.remove(),200);
+ if(immediate)el.remove();else setTimeout(()=>el.remove(),200);
 }
 function openRangeCalendar(target='range'){
  const old=document.getElementById('rangeCal');if(old)old.remove();
@@ -4936,7 +4936,7 @@ function openRangeCalendar(target='range'){
   if(need<=okCovered||need<1)return;
   okCovered=need;const seq=++okSeq;
   historyWindow(need).then(res=>{
-   if(seq!==okSeq||!document.body.contains(el))return;
+   if(seq!==okSeq||el._closed||!document.body.contains(el))return;
    okDays=okFrom(normalizeHistory(res));paint();
   }).catch(()=>{if(seq===okSeq)okCovered=0;});
  }
@@ -4972,8 +4972,8 @@ function openRangeCalendar(target='range'){
   const day=e.target.closest('.rc-d[data-t]');
   if(day&&!day.disabled){
    const d=new Date(Number(day.dataset.t));
-   if(target==='docdate'){closeRangeCalendar();setDoctorDate(d);return;}
-   if(target==='day'){closeRangeCalendar();openDayFromCalendar(Math.round((d-today)/864e5));return;} /* «Календарь» на главной: один день → окно дня */
+   if(target==='docdate'){closeRangeCalendar(true);setDoctorDate(d);return;}
+   if(target==='day'){closeRangeCalendar(true);openDayFromCalendar(Math.round((d-today)/864e5));return;} /* «Календарь» на главной: один день → окно дня */
    if(!from||(from&&to)){from=d;to=null;}
    else if(d<from){to=from;from=d;}
    else to=d;
@@ -8370,13 +8370,14 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&failed)wi
 
 /* ===== Вкладка «Ночной»: похожие вечера с удачным утром (sema_analytics.find_night_similar) ===== */
 const nSim={data:null,loading:false,error:'',loadedAt:0,stale:true,seq:0};
+let simMode='evening',simManual=false; /* 00:00–15:00 по Москве — «Утро», 15:00–24:00 — «Вечер»; ручной выбор сохраняется до перезапуска */
 const nG=v=>String(Math.round(Number(v)*10)/10).replace('.',',');
 function nCell(main,sub,cls2){return '<div class="dn-c'+(cls2?' '+cls2:'')+'"><b'+(main==='—'?' class="none"':'')+'>'+main+'</b><span>'+sub+'&nbsp;</span></div>';}
 function nSugarCls(v,t){return cls(v,t);}
 function renderNightSim(){
  const body=$('nightSimBody'),sub=$('nightSimSub');
  if(!body)return;
- const rf=$('nightSimRefresh');if(rf)rf.classList.toggle('busy',nSim.loading);
+ simBusy();
  const note=(text,c)=>{body.innerHTML='<div class="ns-note'+(c?' '+c:'')+'" data-retry="1">'+escapeHtml(text)+'</div>';};
  if(nSim.loading&&!nSim.data){sub.textContent='';note('Ищу похожие вечера…','busy');return;}
  if(nSim.error&&!nSim.data){sub.textContent='';note(nSim.error+' Нажми, чтобы повторить.');return;}
@@ -8417,8 +8418,39 @@ async function loadNightSim(force){
   if(seq===nSim.seq){nSim.loading=false;renderNightSim();}
  }
 }
+function simBusy(){
+ const rf=$('nightSimRefresh');
+ if(rf)rf.classList.toggle('busy',simMode==='morning'?mSim.loading:nSim.loading);
+}
+function simModeNow(){ /* 00:00–15:00 по Москве — утро, дальше — вечера */
+ let h=0;
+ try{h=Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Moscow',hour:'2-digit',hour12:false}).format(new Date()))%24;}
+ catch(e){h=new Date().getHours();}
+ return h<15?'morning':'evening';
+}
+function setSimMode(mode,manual){
+ if(mode!=='morning'&&mode!=='evening')return;
+ if(manual)simManual=true;
+ simMode=mode;
+ const morning=mode==='morning';
+ document.querySelectorAll('#simMode button').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+ const show=(id,on)=>{const el=$(id);if(el)el.style.display=on?'':'none';};
+ show('nightSimBody',!morning);show('nightSimSub',!morning);
+ show('morningSimBody',morning);show('morningSimSub',morning);
+ const title=$('simTitle');if(title)title.textContent=morning?'Похожее утро':'Похожие вечера';
+ const rf=$('nightSimRefresh');
+ if(rf){rf.textContent=morning?'🌅':'🔎';rf.setAttribute('aria-label',morning?'Пересчитать похожее утро':'Пересчитать похожие вечера');}
+ if(manual&&typeof selectionHaptic==='function')selectionHaptic();
+ if(morning)loadMorningSim(false);else loadNightSim(false);
+ simBusy();
+}
+const simModeEl=$('simMode');
+if(simModeEl)simModeEl.addEventListener('click',e=>{const b=e.target.closest('button[data-mode]');if(b)setSimMode(b.dataset.mode,true);});
 const nightRefreshEl=$('nightSimRefresh');
-if(nightRefreshEl)nightRefreshEl.addEventListener('click',()=>{if(!nSim.loading)loadNightSim(true);});
+if(nightRefreshEl)nightRefreshEl.addEventListener('click',()=>{
+ if(simMode==='morning'){if(!mSim.loading)loadMorningSim(true);}
+ else if(!nSim.loading)loadNightSim(true);
+});
 const nightSimEl=$('nightSim');
 if(nightSimEl)nightSimEl.addEventListener('click',e=>{
  if(e.target.closest('[data-retry]')&&nSim.error){loadNightSim(true);return;}
@@ -8427,22 +8459,27 @@ if(nightSimEl)nightSimEl.addEventListener('click',e=>{
 });
 /* ===== Вкладка «Ночной»: похожее утро (sema_analytics.find_morning_similar) ===== */
 const mSim={data:null,loading:false,error:'',loadedAt:0,stale:true,seq:0};
-function msHead(){return '<div class="dn-head"><span>Дата</span><span>Утром</span><span>Подколка</span><span>Дальше</span><span>Ночн.</span></div>';}
+function msHead(){return '<div class="dn-head"><span>Дата</span><span>Ночн.</span><span>Утром</span><span>Подколка</span><span>Дальше</span></div>';}
+function msPrevDm(dmy){ /* «22.11.2026» → «21.11»: ночная доза сделана накануне вечером */
+ const m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String(dmy||''));if(!m)return '';
+ const d=new Date(+m[3],+m[2]-1,+m[1]);d.setDate(d.getDate()-1);
+ return String(d.getDate()).padStart(2,'0')+'.'+String(d.getMonth()+1).padStart(2,'0');
+}
 function msRow(o,t){
  const sc=x=>x?'<div class="dn-c"><b class="'+cls(x.v,t)+'">'+fs(x.v)+'</b><span>'+x.t+'</span></div>':'<div class="dn-c"><b class="none">—</b><span>&nbsp;</span></div>';
  const cor=o.corr&&o.corr.length
   ?'<div class="dn-c"><b>'+fmtDose(o.corr.reduce((a,x)=>a+x.v,0))+'</b><span>'+o.corr[0].t+(o.corr.length>1?' +'+(o.corr.length-1):'')+'</span></div>'
   :'<div class="dn-c"><b class="none">0</b><span>без</span></div>';
  const night=o.night!=null&&o.night!==undefined
-  ?'<div class="dn-c dn-nt"><b>'+fmtDose(o.night)+'</b><span>🌙</span></div>'
-  :'<div class="dn-c dn-nt"><b class="none">—</b><span>&nbsp;</span></div>';
- return '<div class="dn-row'+(o.cls?' '+o.cls:'')+'"'+(o.attr||'')+'><div class="dn-day"><b>'+o.main+'</b><span>'+o.sub+'</span></div>'+sc(o.m)+cor+sc(o.next)+night+'</div>';
+  ?'<div class="dn-c dn-nt"><b>'+fmtDose(o.night)+'</b><span>'+(o.nightDate||'')+'</span></div>'
+  :'<div class="dn-c dn-nt"><b class="none">—</b><span>'+(o.nightDate||'&nbsp;')+'</span></div>';
+ return '<div class="dn-row'+(o.cls?' '+o.cls:'')+'"'+(o.attr||'')+'><div class="dn-day"><b>'+o.main+'</b><span>'+o.sub+'</span></div>'+night+sc(o.m)+cor+sc(o.next)+'</div>';
 }
 function msShots(list){return (list||[]).map(x=>({v:x.value,t:x.time}));}
 function renderMorningSim(){
  const body=$('morningSimBody'),sub=$('morningSimSub');
  if(!body)return;
- const rf=$('morningSimRefresh');if(rf)rf.classList.toggle('busy',mSim.loading);
+ simBusy();
  const note=(text,c)=>{body.innerHTML='<div class="ns-note'+(c?' '+c:'')+'" data-retry="1">'+escapeHtml(text)+'</div>';};
  if(mSim.loading&&!mSim.data){sub.textContent='';note('Ищу похожие утра…','busy');return;}
  if(mSim.error&&!mSim.data){sub.textContent='';note(mSim.error+' Нажми, чтобы повторить.');return;}
@@ -8462,17 +8499,15 @@ function renderMorningSim(){
  }
  if(data.relaxed)html+='<div class="ns-note small">Утр с такой же ночной ('+nG(cur.night)+' ед.) мало, поэтому показал похожие по сахару с любой ночной.</div>';
  html+=msHead();
- html+=msRow({main:'Сегодня',sub:'',m:{v:cur.sugar,t:cur.time},corr:msShots(cur.corrections),next:cur.next?{v:cur.next.value,t:cur.next.time}:null,night:cur.night,cls:'ns-now'},t);
+ html+=msRow({main:'Сегодня',sub:'',m:{v:cur.sugar,t:cur.time},corr:msShots(cur.corrections),next:cur.next?{v:cur.next.value,t:cur.next.time}:null,night:cur.night,nightDate:msPrevDm(cur.date),cls:'ns-now'},t);
  if(data.cases&&data.cases.length){
   data.cases.forEach((c,i)=>{
    const wd=(caseDateWd(c.date).split(' · ')[1])||'';
-   html+=msRow({main:c.date.slice(0,5),sub:wd,m:{v:c.sugar.value,t:c.sugar.time},corr:msShots(c.corrections),next:{v:c.next.value,t:c.next.time},night:c.night,attr:' data-mcase="'+i+'"'},t);
+   html+=msRow({main:c.date.slice(0,5),sub:wd,m:{v:c.sugar.value,t:c.sugar.time},corr:msShots(c.corrections),next:{v:c.next.value,t:c.next.time},night:c.night,nightDate:msPrevDm(c.date),attr:' data-mcase="'+i+'"'},t);
   });
  }else{
   html+='<div class="ns-note">'+escapeHtml(data.reason||'Похожих утр пока нет.')+'</div>';
  }
- html+='<div class="ns-hint small">Показаны утра, где следующий замер (через 1–4 часа) был в норме. Это история ваших записей, а не рекомендация по дозе.'
-  +(data.excluded_main?' Не учтено утр с основным уколом до замера: '+data.excluded_main+'.':'')+'</div>';
  body.innerHTML=html;
 }
 function morningCaseSpecs(){
@@ -8503,9 +8538,7 @@ async function loadMorningSim(force){
   if(seq===mSim.seq){mSim.loading=false;renderMorningSim();}
  }
 }
-const morningRefreshEl=$('morningSimRefresh');
-if(morningRefreshEl)morningRefreshEl.addEventListener('click',()=>{if(!mSim.loading)loadMorningSim(true);});
-const morningSimEl=$('morningSim');
+const morningSimEl=$('morningSimBody');
 if(morningSimEl)morningSimEl.addEventListener('click',e=>{
  if(e.target.closest('[data-retry]')&&mSim.error){loadMorningSim(true);return;}
  const row=e.target.closest('.dn-row[data-mcase]');
@@ -8515,11 +8548,10 @@ if(morningSimEl)morningSimEl.addEventListener('click',e=>{
 window.nightSimStale=function(){
  nSim.stale=true;mSim.stale=true;
  const scr=$('screen-night');
- if(scr&&scr.classList.contains('active')){loadNightSim(true);loadMorningSim(true);}
+ if(scr&&scr.classList.contains('active')){if(simMode==='morning')loadMorningSim(true);else loadNightSim(true);}
 };
 window.nightTabOpen=function(){
- loadNightSim(false);
- loadMorningSim(false);
+ setSimMode(simManual?simMode:simModeNow(),false); /* утро до 15:00, вечера после; загружает только показанную часть */
  if(window.ensureNightHistory)window.ensureNightHistory();
  window.refreshDayCards&&window.refreshDayCards(false);
 };
