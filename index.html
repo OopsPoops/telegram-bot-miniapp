@@ -1344,12 +1344,6 @@ button.st-ico:active{transform:scale(.88)}
 .sim-stack{display:grid}
 .sim-stack>div{grid-area:1/1;min-width:0}
 .sim-stack>.sim-off{visibility:hidden;pointer-events:none}
-.ms-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
-.ms-chip{font-size:12px;font-weight:650;padding:5px 10px;border-radius:999px;background:rgba(125,135,170,.14);color:var(--text);font-variant-numeric:tabular-nums}
-.ms-chip b{font-weight:800}
-.ms-chip.all{background:rgba(52,168,83,.16);color:var(--sg-ok)}
-.ms-chip.mid{background:rgba(240,136,62,.16);color:#c76a1c}
-.ms-chip.low{background:rgba(212,84,60,.14);color:var(--sg-lo)}
 .ns-hint.small{font-size:11.5px;color:var(--muted);margin-top:10px}
 .ns-now.dn-row{background:rgba(32,169,155,.16);border-top:0;border-radius:10px;padding:4px 4px;margin:0 -4px 2px}
 :root[data-theme="dark"] .ns-now.dn-row{background:rgba(69,224,203,.16)}
@@ -8516,16 +8510,9 @@ function renderMorningSim(){
  if(!data){sub.textContent='';note('Нет данных.');return;}
  const cur=data.current;
  if(!cur){sub.textContent='';note(data.reason||'Нет данных.');return;}
- sub.textContent='Сейчас '+nG(cur.sugar)+' в '+cur.time+(cur.night!=null?' · ночной вчера '+nG(cur.night)+' ед.':'')+(mSim.loading?' · обновляю…':'');
+ sub.textContent=mSim.loading?'обновляю…':'';
  const t=target();
  let html='';
- if(data.stats&&data.stats.length){
-  html+='<div class="ns-hint">Похожих утр: '+data.similar_total+' (сахар '+nG(cur.sugar-data.tolerance)+'–'+nG(cur.sugar+data.tolerance)+(data.night_known&&!data.relaxed?', ночной '+nG(cur.night)+' ед.':'')+'). Следующий замер в норме: '+data.good_total+' из '+data.similar_total+'.</div>';
-  html+='<div class="ms-chips">'+data.stats.map(st=>{
-   const r=st.good/st.total;
-   return '<span class="ms-chip '+(r===1?'all':r>=.5?'mid':'low')+'"><b>'+(st.dose===0?'без подколки':fmtDose(st.dose)+(st.plus?'+':'')+' ед.')+'</b> · '+st.good+' из '+st.total+'</span>';
-  }).join('')+'</div>';
- }
  if(data.relaxed)html+='<div class="ns-note small">Утр с такой же ночной ('+nG(cur.night)+' ед.) мало, поэтому показал похожие по сахару с любой ночной.</div>';
  html+=msHead();
  html+=msRow({main:'Сегодня',sub:'',m:{v:cur.sugar,t:cur.time},corr:msShots(cur.corrections),next:cur.next?{v:cur.next.value,t:cur.next.time}:null,night:cur.night,nightDate:msPrevDm(cur.date),cls:'ns-now'},t);
