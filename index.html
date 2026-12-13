@@ -8482,7 +8482,8 @@ if(nightSimEl)nightSimEl.addEventListener('click',e=>{
  if(row&&nSim.data&&nSim.data.cases&&nSim.data.cases.length)dpOpen(nightCaseSpecs(),Number(row.dataset.case));
 });
 /* ===== Вкладка «Ночной»: похожее утро (sema_analytics.find_morning_similar) ===== */
-const mSim={data:null,loading:false,error:'',loadedAt:0,stale:true,seq:0};
+const MS_STEP=5; /* похожих утр показываем по 5 (новые первыми); «Ещё 5» добавляет по 5, «Свернуть всё» возвращает к 5 */
+const mSim={data:null,loading:false,error:'',loadedAt:0,stale:true,seq:0,shown:MS_STEP};
 function msHead(){return '<div class="dn-head"><span>Дата</span><span>Ночн.</span><span>Утром</span><span>Подколка</span><span>Дальше</span></div>';}
 function msPrevDm(dmy){ /* «22.11.2026» → «21.11»: ночная доза сделана накануне вечером */
  const m=/^(\d{2})\.(\d{2})\.(\d{4})$/.exec(String(dmy||''));if(!m)return '';
@@ -8517,10 +8518,13 @@ function renderMorningSim(){
  html+=msHead();
  html+=msRow({main:'Сегодня',sub:'',m:{v:cur.sugar,t:cur.time},corr:msShots(cur.corrections),next:cur.next?{v:cur.next.value,t:cur.next.time}:null,night:cur.night,nightDate:msPrevDm(cur.date),cls:'ns-now'},t);
  if(data.cases&&data.cases.length){
-  data.cases.forEach((c,i)=>{
+  data.cases.slice(0,mSim.shown).forEach((c,i)=>{
    const wd=(caseDateWd(c.date).split(' · ')[1])||'';
    html+=msRow({main:c.date.slice(0,5),sub:wd,m:{v:c.sugar.value,t:c.sugar.time},corr:msShots(c.corrections),next:{v:c.next.value,t:c.next.time},night:c.night,nightDate:msPrevDm(c.date),attr:' data-mcase="'+i+'"'},t);
   });
+  const left=data.cases.length-mSim.shown;
+  if(left>0)html+='<button type="button" class="ns-more" data-ms="more">Ещё '+Math.min(MS_STEP,left)+'</button>';
+  if(mSim.shown>MS_STEP)html+='<button type="button" class="ns-collapse" data-ms="collapse">Свернуть всё</button>';
  }else{
   html+='<div class="ns-note">'+escapeHtml(data.reason||'Похожих утр пока нет.')+'</div>';
  }
@@ -8557,6 +8561,14 @@ async function loadMorningSim(force){
 const morningSimEl=$('morningSimBody');
 if(morningSimEl)morningSimEl.addEventListener('click',e=>{
  if(e.target.closest('[data-retry]')&&mSim.error){loadMorningSim(true);return;}
+ const act=e.target.closest('[data-ms]');
+ if(act){
+  mSim.shown=act.dataset.ms==='more'?mSim.shown+MS_STEP:MS_STEP;
+  if(typeof selectionHaptic==='function')selectionHaptic();
+  renderMorningSim();
+  if(act.dataset.ms==='collapse'){const card=$('nightSim');if(card)card.scrollIntoView({block:'nearest',behavior:'smooth'});}
+  return;
+ }
  const row=e.target.closest('.dn-row[data-mcase]');
  if(row&&mSim.data&&mSim.data.cases&&mSim.data.cases.length)dpOpen(morningCaseSpecs(),Number(row.dataset.mcase),{noWrap:true});
 });
