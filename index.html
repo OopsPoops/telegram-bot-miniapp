@@ -1496,6 +1496,7 @@ button.st-ico:active{transform:scale(.88)}
 .dg-ev-h span{color:var(--muted);font-weight:650;font-size:12.5px}
 .dg-ev p{margin:4px 0 0;overflow-wrap:anywhere}
 .dg-ev p i{font-style:normal;margin-right:5px}
+.dg-ob b{font-weight:780}
 .dg-ev .dg-hint{display:inline;margin:0 0 0 4px}
 .dg-foot{margin:9px 2px 0;font-size:11px;line-height:1.4;color:var(--muted)}
 .dg-empty{margin:10px 0 0;padding:12px;border-radius:14px;background:var(--input-bg);color:var(--muted);font-size:13px;text-align:center}
@@ -8749,17 +8750,28 @@ function renderMissing(data){
   +'<button class="dg-load" type="button" onclick="refreshDigest()">Загрузить дайджест</button></section></div>';
  updateNav();
 }
-/* «Высокий сахар: что было рядом» — комментарии к сахару, блюда у уколов и ночной вокруг самых высоких замеров и дней */
-function highsSection(cx,ai,high){
- const hasCx=cx&&cx.has_data,text=ai&&ai.highs;
- if(!hasCx&&!text)return '';
- let inner=para(text);
+/* «Что влияло на показатели» — наблюдения Сёмы и, под ними, подтверждающие данные: комментарии к сахару, блюда у уколов
+   и ночной вокруг самых высоких и низких замеров и дней с отклонениями */
+function highsSection(cx,ai,low,high){
+ const hasCx=cx&&cx.has_data;
+ let obs=[];
+ if(ai&&Array.isArray(ai.highs))obs=ai.highs.filter(o=>o&&o.text);
+ else if(ai&&typeof ai.highs==='string'&&ai.highs)obs=[{title:'',text:ai.highs}]; /* сохранённые раньше дайджесты: одним абзацем */
+ if(!hasCx&&!obs.length)return '';
+ let inner=obs.map(o=>'<p class="dg-text dg-ob">'+(o.title?'<b>'+escapeHtml(o.title)+'.</b> ':'')+escapeHtml(o.text)+'</p>').join('');
  if(hasCx){
-  inner+=tiles([
-   tile('Замеров выше '+rng(high),String(cx.highs_total),'','',cx.highs_with_comment?'с комментарием: '+cx.highs_with_comment+(cx.highs_with_food?' · с блюдом рядом: '+cx.highs_with_food:''):(cx.highs_with_food?'с блюдом рядом: '+cx.highs_with_food:'')),
-   tile('Самое высокое',m1(cx.max_value),'ммоль/л','','встретилось '+cx.max_count+' '+ruPlural(cx.max_count,'раз','раза','раз')),
-   tile('Дней с высоким сахаром',String(cx.high_days_n||0),'дн.','','от '+cx.high_day_min+' замеров выше '+rng(high)+' за день')
-  ]);
+  const sumLine=(total,withCm,withFood)=>{
+   const parts=[];
+   if(withCm)parts.push('с комментарием: '+withCm);
+   if(withFood)parts.push('с блюдом рядом: '+withFood);
+   return parts.join(' · ');
+  };
+  const tl=[];
+  if(cx.highs_total)tl.push(tile('Замеров выше '+rng(high),String(cx.highs_total),'','',sumLine(cx.highs_total,cx.highs_with_comment,cx.highs_with_food)));
+  if(cx.highs_total)tl.push(tile('Самое высокое',m1(cx.max_value),'ммоль/л','','встретилось '+cx.max_count+' '+ruPlural(cx.max_count,'раз','раза','раз')));
+  if(cx.lows_total)tl.push(tile('Замеров ниже '+rng(low),String(cx.lows_total),'','',sumLine(cx.lows_total,cx.lows_with_comment,cx.lows_with_food)));
+  if(cx.lows_total)tl.push(tile('Самое низкое',m1(cx.min_value),'ммоль/л','','встретилось '+cx.min_count+' '+ruPlural(cx.min_count,'раз','раза','раз')));
+  if(tl.length)inner+=tiles(tl);
   const nightLine=(e)=>{
    const parts=[];
    if(e.night_day_before!=null)parts.push('накануне '+u1(e.night_day_before)+' ед.');
@@ -8768,26 +8780,26 @@ function highsSection(cx,ai,high){
   };
   const foodLines=(items)=>(items||[]).filter(x=>x.food).map(x=>'<p><i>🍽</i>'+escapeHtml(x.food)+' <span class="dg-hint">'+escapeHtml(x.time)+(x.units!=null?' · '+u1(x.units)+' ед.':'')+'</span></p>').join('');
   const cmLines=(items)=>(items||[]).map(x=>'<p><i>💬</i>'+escapeHtml(x.text)+' <span class="dg-hint">'+escapeHtml(x.time)+' · '+m1(x.sugar)+'</span></p>').join('');
-  if(cx.peaks&&cx.peaks.length){
-   inner+='<div class="dg-sub">Самые высокие замеры</div><div class="dg-evs">'+cx.peaks.map(e=>
-    '<div class="dg-ev"><div class="dg-ev-h"><b>'+m1(e.sugar)+'</b><span>'+escapeHtml(e.date)+' · '+escapeHtml(e.time)+'</span></div>'
-    +(e.comment?'<p><i>💬</i>'+escapeHtml(e.comment)+'</p>':'')
-    +cmLines(e.comments_nearby)+foodLines(e.short_nearby)+nightLine(e)+'</div>').join('')+'</div>';
-  }
-  if(cx.high_days&&cx.high_days.length){
-   inner+='<div class="dg-sub">Дни, где выше нормы было много замеров</div><div class="dg-evs">'+cx.high_days.map(e=>
-    '<div class="dg-ev"><div class="dg-ev-h"><b>'+escapeHtml(e.date)+'</b><span>выше '+rng(high)+': '+e.above_day+' из '+e.day_total+' · максимум '+m1(e.peak)+'</span></div>'
-    +cmLines(e.comments)+foodLines(e.meals)+nightLine(e)+'</div>').join('')+'</div>';
-  }
-  if(cx.repeated_food&&cx.repeated_food.length){
-   inner+='<div class="dg-sub">Блюда, которые повторялись рядом с высоким сахаром</div>'+list(cx.repeated_food.map(x=>x.food+' — '+x.times+' '+ruPlural(x.times,'раз','раза','раз')));
-  }
-  if(cx.night_avg_high_days!=null&&cx.night_avg_other_days!=null){
+  const peakCards=(items,title)=>items&&items.length?'<div class="dg-sub">'+title+'</div><div class="dg-evs">'+items.map(e=>
+   '<div class="dg-ev"><div class="dg-ev-h"><b>'+m1(e.sugar)+'</b><span>'+escapeHtml(e.date)+' · '+escapeHtml(e.time)+'</span></div>'
+   +(e.comment?'<p><i>💬</i>'+escapeHtml(e.comment)+'</p>':'')
+   +cmLines(e.comments_nearby)+foodLines(e.short_nearby)+nightLine(e)+'</div>').join('')+'</div>':'';
+  const dayCards=(items,title,kind)=>items&&items.length?'<div class="dg-sub">'+title+'</div><div class="dg-evs">'+items.map(e=>
+   '<div class="dg-ev"><div class="dg-ev-h"><b>'+escapeHtml(e.date)+'</b><span>'+(kind==='high'
+     ?'выше '+rng(high)+': '+e.above_day+' из '+e.day_total+' · максимум '+m1(e.peak)
+     :'ниже '+rng(low)+': '+e.below_day+' из '+e.day_total+' · минимум '+m1(e.lowest))+'</span></div>'
+   +cmLines(e.comments)+foodLines(e.meals)+nightLine(e)+'</div>').join('')+'</div>':'';
+  inner+=peakCards(cx.peaks,'Самые высокие замеры');
+  inner+=dayCards(cx.high_days,'Дни, где выше нормы было много замеров','high');
+  inner+=peakCards(cx.lows,'Самые низкие замеры');
+  inner+=dayCards(cx.low_days,'Дни с несколькими замерами ниже нормы','low');
+  if(cx.repeated_food&&cx.repeated_food.length)inner+='<div class="dg-sub">Блюда, которые повторялись рядом с высоким сахаром</div>'+list(cx.repeated_food.map(x=>x.food+' — '+x.times+' '+ruPlural(x.times,'раз','раза','раз')));
+  if(cx.repeated_food_lows&&cx.repeated_food_lows.length)inner+='<div class="dg-sub">Блюда, которые повторялись рядом с низким сахаром</div>'+list(cx.repeated_food_lows.map(x=>x.food+' — '+x.times+' '+ruPlural(x.times,'раз','раза','раз')));
+  if(cx.night_avg_high_days!=null&&cx.night_avg_other_days!=null)
    inner+='<div class="dg-foot">Ночной в среднем: в дни с высоким сахаром '+u1(cx.night_avg_high_days)+' ед., в остальные дни '+u1(cx.night_avg_other_days)+' ед. Это только сопоставление цифр, не причина.</div>';
-  }
-  inner+='<div class="dg-foot">«Рядом» — укол или замер за 3 часа до и в течение часа после высокого сахара.</div>';
+  inner+='<div class="dg-foot">«Рядом» — укол или замер за 3 часа до и в течение часа после замера. День с отклонениями: от '+(cx.high_day_min||3)+' замеров выше нормы или от '+(cx.low_day_min||2)+' ниже.</div>';
  }
- return section('','🔍','Высокий сахар: что было рядом',inner);
+ return section('','🔍','Что влияло на показатели',inner);
 }
 function render(data){
  const body=$('digestBody');
@@ -8858,7 +8870,7 @@ function render(data){
   nightInner+=chartBox('Ночной по дням','<div id="dg-dose-night" class="chart-wrap">'+waiting+'</div><div id="dg-dose-night-sum" class="dose-summary"></div><div id="dg-dose-night-tip" class="chart-tooltip" role="status"></div>');
  }else nightInner+=empty('За этот месяц нет записей ночного инсулина.');
  html+=section('','🌙','Ночной',nightInner);
- html+=highsSection(st.context,ai,high);
+ html+=highsSection(st.context,ai,low,high);
 
  if(ai){
   html+=section('good','🌱','Что улучшилось',list(ai.improved));
