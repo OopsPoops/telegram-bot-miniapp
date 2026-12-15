@@ -1492,8 +1492,11 @@ button.st-ico:active{transform:scale(.88)}
 .dg-evs{display:grid;gap:8px}
 .dg-ev{padding:10px 12px;border-radius:14px;background:var(--input-bg);font-size:13.5px;line-height:1.45}
 .dg-ev-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-weight:780}
-.dg-ev-h b{color:#d6555b;font-weight:800}
+.dg-ev-h b{font-weight:800}
+.dg-v.hi{color:var(--sg-hi)}
+.dg-v.lo{color:var(--sg-lo)}
 .dg-ev-h span{color:var(--muted);font-weight:650;font-size:12.5px}
+.dg-ev-h span i{font-style:normal;font-weight:780}
 .dg-ev p{margin:4px 0 0;overflow-wrap:anywhere}
 .dg-ev p i{font-style:normal;margin-right:5px}
 .dg-ev[data-dkey]{cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s}
@@ -8085,7 +8088,7 @@ window.openDayWithData=function(off,data){
  const d=dayInfo(off),date=new Date();date.setHours(12,0,0,0);date.setDate(date.getDate()+off);
  const dm=date.getFullYear()===new Date().getFullYear()?d.dm:d.dm+'.'+date.getFullYear();
  const sub=d.name.toLowerCase()===d.wd?dm:dm+' · '+d.wd;
- dpOpen([()=>({name:d.name,sub,sugars:data.sugars||[],shots:data.shots||[],night:data.night||null,sumHtml:''})],0);
+ dpOpen([()=>({name:d.name,sub,sugars:data.sugars||[],shots:data.shots||[],night:data.night||null,sumHtml:'',mark:data.mark||undefined})],0);
 };
 
 /* Окно дней из графика «ЦД» (нажатие на «Ниже цели / В цели / Выше цели»): листаются только дни, где есть такие
@@ -8774,9 +8777,8 @@ async function dgOpenDay(key,mark){
   finally{dgDayBusy=false;}
  }
  const day=model.days.get(key),night=model.night.get(key);
- const d=dayInfo(off),dm=date.getFullYear()===today.getFullYear()?d.dm:d.dm+'.'+date.getFullYear();
- dpOpen([()=>({name:d.name,sub:d.name.toLowerCase()===d.wd?dm:dm+' · '+d.wd,sugars:day?day.sugars:[],shots:day?day.shots:[],
-  night:night?{value:night.value,approx:night.approx}:null,sumHtml:'',mark:mark||undefined})],0);
+ if(typeof window.openDayWithData!=='function')return;
+ window.openDayWithData(off,{sugars:day?day.sugars:[],shots:day?day.shots:[],night:night?{value:night.value,approx:night.approx}:null,mark:mark||undefined});
 }
 document.addEventListener('click',event=>{
  const el=event.target.closest('#digestBody .dg-ev[data-dkey]');
@@ -8809,9 +8811,9 @@ function highsSection(cx,ai,low,high,from){
   };
   const tl=[];
   if(cx.highs_total)tl.push(tile('Замеров выше '+rng(high),String(cx.highs_total),'','',sumLine(cx.highs_total,cx.highs_with_comment,cx.highs_with_food)));
-  if(cx.highs_total)tl.push(tile('Самое высокое',m1(cx.max_value),'ммоль/л','','встретилось '+cx.max_count+' '+ruPlural(cx.max_count,'раз','раза','раз')));
+  if(cx.highs_total)tl.push(tile('Самое высокое','<span class="dg-v hi">'+m1(cx.max_value)+'</span>','ммоль/л','','встретилось '+cx.max_count+' '+ruPlural(cx.max_count,'раз','раза','раз')));
   if(cx.lows_total)tl.push(tile('Замеров ниже '+rng(low),String(cx.lows_total),'','',sumLine(cx.lows_total,cx.lows_with_comment,cx.lows_with_food)));
-  if(cx.lows_total)tl.push(tile('Самое низкое',m1(cx.min_value),'ммоль/л','','встретилось '+cx.min_count+' '+ruPlural(cx.min_count,'раз','раза','раз')));
+  if(cx.lows_total)tl.push(tile('Самое низкое','<span class="dg-v lo">'+m1(cx.min_value)+'</span>','ммоль/л','','встретилось '+cx.min_count+' '+ruPlural(cx.min_count,'раз','раза','раз')));
   if(tl.length)inner+=tiles(tl);
   const nightLine=(e)=>{
    const parts=[];
@@ -8823,18 +8825,18 @@ function highsSection(cx,ai,low,high,from){
   const cmLines=(items)=>(items||[]).map(x=>'<p><i>💬</i>'+escapeHtml(x.text)+' <span class="dg-hint">'+escapeHtml(x.time)+' · '+m1(x.sugar)+'</span></p>').join('');
   /* карточка кликабельна: ключ дня берём из начала месяца дайджеста и числа в «2 ноября» */
   const dayAttr=(e,mark)=>{const n=parseInt(e.date,10),base=String(from||'').slice(0,8);return n&&/^\d{4}-\d{2}-$/.test(base)?' data-dkey="'+base+String(n).padStart(2,'0')+'"'+(mark?' data-dmark="'+escapeHtml(mark)+'"':'')+' role="button" tabindex="0"':'';};
-  const peakCards=(items,title)=>items&&items.length?'<div class="dg-sub">'+title+'</div><div class="dg-evs">'+items.map(e=>
-   '<div class="dg-ev"'+dayAttr(e,e.time)+'><div class="dg-ev-h"><b>'+m1(e.sugar)+'</b><span>'+escapeHtml(e.date)+' · '+escapeHtml(e.time)+'</span></div>'
+  const peakCards=(items,title,kind)=>items&&items.length?'<div class="dg-sub">'+title+'</div><div class="dg-evs">'+items.map(e=>
+   '<div class="dg-ev"'+dayAttr(e,e.time)+'><div class="dg-ev-h"><b class="dg-v '+(kind==='low'?'lo':'hi')+'">'+m1(e.sugar)+'</b><span>'+escapeHtml(e.date)+' · '+escapeHtml(e.time)+'</span></div>'
    +(e.comment?'<p><i>💬</i>'+escapeHtml(e.comment)+'</p>':'')
    +cmLines(e.comments_nearby)+foodLines(e.short_nearby)+nightLine(e)+'</div>').join('')+'</div>':'';
   const dayCards=(items,title,kind)=>items&&items.length?'<div class="dg-sub">'+title+'</div><div class="dg-evs">'+items.map(e=>
    '<div class="dg-ev"'+dayAttr(e,'')+'><div class="dg-ev-h"><b>'+escapeHtml(e.date)+'</b><span>'+(kind==='high'
-     ?'выше '+rng(high)+': '+e.above_day+' из '+e.day_total+' · максимум '+m1(e.peak)
-     :'ниже '+rng(low)+': '+e.below_day+' из '+e.day_total+' · минимум '+m1(e.lowest))+'</span></div>'
+     ?'выше '+rng(high)+': '+e.above_day+' из '+e.day_total+' · максимум <i class="dg-v hi">'+m1(e.peak)+'</i>'
+     :'ниже '+rng(low)+': '+e.below_day+' из '+e.day_total+' · минимум <i class="dg-v lo">'+m1(e.lowest)+'</i>')+'</span></div>'
    +cmLines(e.comments)+foodLines(e.meals)+nightLine(e)+'</div>').join('')+'</div>':'';
-  inner+=peakCards(cx.peaks,'Самые высокие замеры');
+  inner+=peakCards(cx.peaks,'Самые высокие замеры','high');
   inner+=dayCards(cx.high_days,'Дни, где выше нормы было много замеров','high');
-  inner+=peakCards(cx.lows,'Самые низкие замеры');
+  inner+=peakCards(cx.lows,'Самые низкие замеры','low');
   inner+=dayCards(cx.low_days,'Дни с несколькими замерами ниже нормы','low');
   if(cx.repeated_food&&cx.repeated_food.length)inner+='<div class="dg-sub">Блюда, которые повторялись рядом с высоким сахаром</div>'+list(cx.repeated_food.map(x=>x.food+' — '+x.times+' '+ruPlural(x.times,'раз','раза','раз')));
   if(cx.repeated_food_lows&&cx.repeated_food_lows.length)inner+='<div class="dg-sub">Блюда, которые повторялись рядом с низким сахаром</div>'+list(cx.repeated_food_lows.map(x=>x.food+' — '+x.times+' '+ruPlural(x.times,'раз','раза','раз')));
