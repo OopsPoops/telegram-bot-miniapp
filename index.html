@@ -7970,6 +7970,7 @@ function dpNav(delta){
   if(next<0||next>=n)return;
   dpState.idx=next;
  }else dpState.idx=(dpState.idx+delta+n)%n;
+ if(dpState.grow)dpState.grow();
  dpRender();
  if(dpState.pager)pagerMaybeExtend();
  if(typeof selectionHaptic==='function')selectionHaptic();
@@ -7987,7 +7988,7 @@ function closeDayPopup(){
 function dpOpen(specs,idx,opts){
  if(!specs||!specs.length)return;
  dpState.pending=false;
- dpState.noWrap=!!(opts&&opts.noWrap);dpState.pager=!!(opts&&opts.pager);dpState.extending=false;
+ dpState.noWrap=!!(opts&&opts.noWrap);dpState.pager=!!(opts&&opts.pager);dpState.extending=false;dpState.grow=(opts&&opts.grow)||null;
  const old=$('dayPopup');if(old)old.remove();
  dpState.specs=specs;dpState.idx=Math.max(0,Math.min(specs.length-1,idx||0));
  const el=document.createElement('div');
@@ -8041,12 +8042,19 @@ function caseDateWd(text){ // «10.11.2026» → «10.11.2026 · вт»
  return isNaN(d)?text:text+' · '+WD[d.getDay()];
 }
 function caseDay(c){const d=c.day||{};return {sugars:dpItems(d.sugars),shots:dpItems(d.shots)};}
+const INS_STEP=10; /* похожие случаи в окне: сначала 10, дальше по 10 по мере листания (данные уже загружены, подмешиваются без остановки) */
 function insCaseSpecs(){
- const cases=(insSim.data&&insSim.data.cases)||[],n=cases.length;
+ const cases=((insSim.data&&insSim.data.cases)||[]).slice(0,insSim.shown||INS_STEP);
  return cases.map((c,i)=>()=>{
   const day=caseDay(c);
-  return {name:(c.approx?'Примерно · ':'Топ ')+(i+1)+' из '+n,sub:caseDateWd(c.date),sugars:day.sugars,shots:day.shots,night:c.basal!=null?{value:c.basal}:null,sumHtml:'',mark:c.sugar.time};
+  return {name:(c.approx?'Примерно · ':'Топ ')+(i+1),sub:caseDateWd(c.date),sugars:day.sugars,shots:day.shots,night:c.basal!=null?{value:c.basal}:null,sumHtml:'',mark:c.sugar.time};
  });
+}
+function insGrowCases(){ /* подходим к концу показанных — тихо добавляем следующие 10 */
+ const all=(insSim.data&&insSim.data.cases)||[];
+ if(!dpState.specs||insSim.shown>=all.length||dpState.idx<dpState.specs.length-3)return;
+ insSim.shown=Math.min(all.length,insSim.shown+INS_STEP);
+ dpState.specs=insCaseSpecs();
 }
 function nightCaseSpecs(){
  const data=nSim.data,cases=(data&&data.cases)||[],n=cases.length;
@@ -8203,7 +8211,7 @@ window.openDayList=function(offs,startOff){
 };
 
 /* ===== Оборот карточки «Инсулин»: похожие случаи из истории (sema_analytics.py) ===== */
-const insSim={data:null,loading:false,error:'',loadedAt:0,stale:true,idx:0,seq:0};
+const insSim={shown:10,data:null,loading:false,error:'',loadedAt:0,stale:true,idx:0,seq:0};
 const insFlipEl=()=>$('insFlip');
 function insTile(kind,label,value,unit,time,emptyText,i,timeHtml,tone){
  return '<div class="yd-tile '+kind+(value?'':' empty')+'" style="--i:'+i+'"><div class="yd-label">'+label+'</div>'
@@ -8243,7 +8251,7 @@ function insRenderBack(){
  const total=data.cases.length;
  insSim.idx=((insSim.idx%total)+total)%total;
  const c=data.cases[insSim.idx];
- sub.textContent=c.date.slice(0,5)+' · '+(insSim.idx+1)+'/'+total+(c.approx?' · примерно':'');
+ sub.textContent=c.date.slice(0,5)+' · топ '+(insSim.idx+1)+(c.approx?' · примерно':'');
  sub.dataset.open='1';
  const before=c.insulin_before_total>0?insG(c.insulin_before_total):'';
  const after=c.insulin_after_total>0?insG(c.insulin_after_total):'';
@@ -8266,7 +8274,7 @@ async function insLoadSimilar(force){
  try{
   const result=await api('similar');
   if(seq!==insSim.seq)return;
-  insSim.data=result;insSim.idx=0;insSim.stale=false;insSim.loadedAt=Date.now();
+  insSim.data=result;insSim.idx=0;insSim.shown=INS_STEP;insSim.stale=false;insSim.loadedAt=Date.now();
  }catch(error){
   if(seq!==insSim.seq)return;
   insSim.error=error&&error.message?error.message+'.':'Не удалось найти похожие случаи.';
@@ -8292,7 +8300,8 @@ async function insToggle(){
  const fresh=insSim.data&&!insSim.stale&&!insSim.loading&&Date.now()-insSim.loadedAt<5*60*1000;
  if(fresh){
   const d=insSim.data;
-  dpOpen(d.cases&&d.cases.length?insCaseSpecs():emptySpec(d.reason||'похожих случаев не нашлось'),0);
+  insSim.shown=INS_STEP;
+  dpOpen(d.cases&&d.cases.length?insCaseSpecs():emptySpec(d.reason||'похожих случаев не нашлось'),0,{noWrap:true,grow:insGrowCases});
   return;
  }
  dpOpen([()=>({name:'Похожие случаи',sub:'',sugars:[],shots:[],night:null,sumHtml:'',loading:true})],0);
@@ -8305,8 +8314,10 @@ async function insToggle(){
  if(!$('dayPopup')||!dpState.pending)return; /* окно закрыли, пока шёл поиск */
  dpState.pending=false;
  const d=insSim.data;
+ insSim.shown=INS_STEP;
  dpState.specs=d&&d.cases&&d.cases.length?insCaseSpecs():emptySpec(insSim.error||(d&&d.reason)||'похожих случаев не нашлось');
  dpState.idx=0;
+ dpState.noWrap=true;dpState.grow=d&&d.cases&&d.cases.length?insGrowCases:null;
  dpRender();
 }
 (function(){
@@ -8319,7 +8330,7 @@ async function insToggle(){
  }
  if(back)back.addEventListener('click',e=>{
   if(e.target.closest('.ins-back-btn'))return;
-  if(e.target.closest('#insBackSub')&&insSim.data&&insSim.data.cases&&insSim.data.cases.length){dpOpen(insCaseSpecs(),insSim.idx);return;}
+  if(e.target.closest('#insBackSub')&&insSim.data&&insSim.data.cases&&insSim.data.cases.length){insSim.shown=Math.max(INS_STEP,Math.ceil((insSim.idx+1)/INS_STEP)*INS_STEP);dpOpen(insCaseSpecs(),insSim.idx,{noWrap:true,grow:insGrowCases});return;}
   if(e.target.closest('[data-retry]')){insLoadSimilar(true);return;}
   if(e.target.closest('[data-next]')&&insSim.data&&insSim.data.cases&&insSim.data.cases.length>1){
    insSim.idx+=1;insRenderBack();
