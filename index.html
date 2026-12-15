@@ -572,6 +572,8 @@ html::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .dp-backdrop.visible .rc{transform:none}
 .rc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .rc-head b{font-size:17px;font-weight:800}
+.rc-head b.rc-mt{cursor:pointer;-webkit-tap-highlight-color:transparent;padding:4px 10px;border-radius:10px;transition:background .15s}
+.rc-head b.rc-mt:active{background:var(--nav-active)}
 .rc-nav{width:36px;height:36px;border:0;border-radius:50%;background:var(--close-bg);color:var(--close-text);font-size:22px;line-height:1;cursor:pointer}
 .rc-nav:disabled{opacity:.3;cursor:default}
 .rc-wd,.rc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
@@ -1486,6 +1488,15 @@ button.st-ico:active{transform:scale(.88)}
 .dg-delta{display:block;margin-top:2px;font-size:11px;font-weight:750;color:var(--muted);font-variant-numeric:tabular-nums}
 .dg-delta.better{color:#23925a}
 .dg-delta.worse{color:#d6555b}
+.dg-sub{margin:15px 0 7px;font-size:13px;font-weight:760;color:var(--muted)}
+.dg-evs{display:grid;gap:8px}
+.dg-ev{padding:10px 12px;border-radius:14px;background:var(--input-bg);font-size:13.5px;line-height:1.45}
+.dg-ev-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-weight:780}
+.dg-ev-h b{color:#d6555b;font-weight:800}
+.dg-ev-h span{color:var(--muted);font-weight:650;font-size:12.5px}
+.dg-ev p{margin:4px 0 0;overflow-wrap:anywhere}
+.dg-ev p i{font-style:normal;margin-right:5px}
+.dg-ev .dg-hint{display:inline;margin:0 0 0 4px}
 .dg-foot{margin:9px 2px 0;font-size:11px;line-height:1.4;color:var(--muted)}
 .dg-empty{margin:10px 0 0;padding:12px;border-radius:14px;background:var(--input-bg);color:var(--muted);font-size:13px;text-align:center}
 .dg-chart{margin-top:16px}
@@ -4976,7 +4987,7 @@ function openRangeCalendar(target='range'){
   const info=target==='docdate'?'':from?(count+' '+ruPlural(count,'день','дня','дней')+' · '+rangeFmt(from)+(to&&!same(from,to)?'–'+rangeFmt(to):'')):(target==='day'?'':'Выбери первый и последний день'+(maxDays?' (не больше '+maxDays+')':''));
   const nextOff=new Date(shown.getFullYear(),shown.getMonth()+1,1)>today;
   el.innerHTML='<section class="rc" role="dialog" aria-modal="true" aria-label="Выбор периода">'
-   +'<header class="rc-head"><button type="button" class="rc-nav" data-m="-1" aria-label="Предыдущий месяц">‹</button><b>'+MONTHS[shown.getMonth()]+' '+shown.getFullYear()+'</b><button type="button" class="rc-nav" data-m="1" aria-label="Следующий месяц"'+(nextOff?' disabled':'')+'>›</button></header>'
+   +'<header class="rc-head"><button type="button" class="rc-nav" data-m="-1" aria-label="Предыдущий месяц">‹</button><b'+(target==='day'||target==='docdate'?'':' class="rc-mt" data-mt="1" title="Выбрать весь месяц"')+'>'+MONTHS[shown.getMonth()]+' '+shown.getFullYear()+'</b><button type="button" class="rc-nav" data-m="1" aria-label="Следующий месяц"'+(nextOff?' disabled':'')+'>›</button></header>'
    +'<div class="rc-wd"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>'
    +'<div class="rc-grid">'+cells+'</div>'
    +'<div class="rc-info">'+info+'</div>'
@@ -4987,6 +4998,16 @@ function openRangeCalendar(target='range'){
   if(e.target===el){closeRangeCalendar();return;}
   const nav=e.target.closest('.rc-nav');
   if(nav&&!nav.disabled){shown.setMonth(shown.getMonth()+Number(nav.dataset.m));paint();return;}
+  if(e.target.closest('[data-mt]')){ /* тап по названию месяца — период с 1-го по последнее число (но не позже сегодня и не глубже доступной истории) */
+   let a=new Date(shown.getFullYear(),shown.getMonth(),1),b=new Date(shown.getFullYear(),shown.getMonth()+1,0);
+   if(a<minDay)a=new Date(minDay);
+   if(b>today)b=new Date(today);
+   if(a>b)return;
+   from=a;to=b;
+   if(maxDays&&Math.round((to-from)/864e5)+1>maxDays){from=new Date(to);from.setDate(from.getDate()-maxDays+1);}
+   if(typeof selectionHaptic==='function')selectionHaptic();
+   paint();return;
+  }
   const day=e.target.closest('.rc-d[data-t]');
   if(day&&!day.disabled){
    const d=new Date(Number(day.dataset.t));
@@ -8393,7 +8414,8 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&failed)wi
 ['sugarCar','insulinCar','nightCar'].forEach(id=>{const c=$(id);if(c)setup(c);});
 
 /* ===== Вкладка «Ночной»: похожие вечера с удачным утром (sema_analytics.find_night_similar) ===== */
-const nSim={data:null,loading:false,error:'',loadedAt:0,stale:true,seq:0};
+const NS_STEP=5; /* похожих вечеров показываем по 5 (самые похожие первыми); «Ещё 5» добавляет по 5, «Свернуть всё» возвращает к 5 */
+const nSim={data:null,loading:false,error:'',loadedAt:0,stale:true,seq:0,shown:NS_STEP};
 let simMode='evening',simManual=false; /* 00:00–15:00 по Москве — «Утро», 15:00–24:00 — «Вечер»; ручной выбор сохраняется до перезапуска */
 const nG=v=>String(Math.round(Number(v)*10)/10).replace('.',',');
 function nCell(main,sub,cls2){return '<div class="dn-c'+(cls2?' '+cls2:'')+'"><b'+(main==='—'?' class="none"':'')+'>'+main+'</b><span>'+sub+'&nbsp;</span></div>';}
@@ -8421,7 +8443,10 @@ function renderNightSim(){
   html+=nightRowHtml({main:'Сейчас',sub:'Σ'+nG(cur.insulin_day),ev:{v:cur.sugar,t:cur.time},mo:null,dose:null,
    late:(cur.late||[]).map(x=>({t:x.time,v:x.value})),cls:'ns-now'},t);
  }
- data.cases.forEach((c,i)=>{html+=nightCaseRow(c,t,' data-case="'+i+'"');});
+ data.cases.slice(0,nSim.shown).forEach((c,i)=>{html+=nightCaseRow(c,t,' data-case="'+i+'"');});
+ const left=data.cases.length-nSim.shown;
+ if(left>0)html+='<button type="button" class="ns-more" data-nss="more">Ещё '+Math.min(NS_STEP,left)+'</button>';
+ if(nSim.shown>NS_STEP)html+='<button type="button" class="ns-collapse" data-nss="collapse">Свернуть всё</button>';
  body.innerHTML=html;
 }
 async function loadNightSim(force){
@@ -8480,8 +8505,16 @@ if(nightRefreshEl)nightRefreshEl.addEventListener('click',()=>{
 const nightSimEl=$('nightSim');
 if(nightSimEl)nightSimEl.addEventListener('click',e=>{
  if(e.target.closest('[data-retry]')&&nSim.error){loadNightSim(true);return;}
+ const act=e.target.closest('[data-nss]');
+ if(act){
+  nSim.shown=act.dataset.nss==='more'?nSim.shown+NS_STEP:NS_STEP;
+  if(typeof selectionHaptic==='function')selectionHaptic();
+  renderNightSim();
+  if(act.dataset.nss==='collapse')nightSimEl.scrollIntoView({block:'nearest',behavior:'smooth'});
+  return;
+ }
  const row=e.target.closest('.dn-row[data-case]');
- if(row&&nSim.data&&nSim.data.cases&&nSim.data.cases.length)dpOpen(nightCaseSpecs(),Number(row.dataset.case));
+ if(row&&nSim.data&&nSim.data.cases&&nSim.data.cases.length)dpOpen(nightCaseSpecs(),Number(row.dataset.case),{noWrap:true});
 });
 /* ===== Вкладка «Ночной»: похожее утро (sema_analytics.find_morning_similar) ===== */
 const MS_STEP=5; /* похожих утр показываем по 5 (новые первыми); «Ещё 5» добавляет по 5, «Свернуть всё» возвращает к 5 */
@@ -8705,6 +8738,46 @@ function renderMissing(data){
   +'<button class="dg-load" type="button" onclick="refreshDigest()">Загрузить дайджест</button></section></div>';
  updateNav();
 }
+/* «Высокий сахар: что было рядом» — комментарии к сахару, блюда у уколов и ночной вокруг самых высоких замеров и дней */
+function highsSection(cx,ai,high){
+ const hasCx=cx&&cx.has_data,text=ai&&ai.highs;
+ if(!hasCx&&!text)return '';
+ let inner=para(text);
+ if(hasCx){
+  inner+=tiles([
+   tile('Замеров выше '+rng(high),String(cx.highs_total),'','',cx.highs_with_comment?'с комментарием: '+cx.highs_with_comment+(cx.highs_with_food?' · с блюдом рядом: '+cx.highs_with_food:''):(cx.highs_with_food?'с блюдом рядом: '+cx.highs_with_food:'')),
+   tile('Самое высокое',m1(cx.max_value),'ммоль/л','','встретилось '+cx.max_count+' '+ruPlural(cx.max_count,'раз','раза','раз')),
+   tile('Дней с высоким сахаром',String(cx.high_days_n||0),'дн.','','от '+cx.high_day_min+' замеров выше '+rng(high)+' за день')
+  ]);
+  const nightLine=(e)=>{
+   const parts=[];
+   if(e.night_day_before!=null)parts.push('накануне '+u1(e.night_day_before)+' ед.');
+   if(e.night_that_day!=null)parts.push('в этот день '+u1(e.night_that_day)+' ед.');
+   return parts.length?'<p><i>🌙</i>Ночной: '+parts.join(' · ')+'</p>':'';
+  };
+  const foodLines=(items)=>(items||[]).filter(x=>x.food).map(x=>'<p><i>🍽</i>'+escapeHtml(x.food)+' <span class="dg-hint">'+escapeHtml(x.time)+(x.units!=null?' · '+u1(x.units)+' ед.':'')+'</span></p>').join('');
+  const cmLines=(items)=>(items||[]).map(x=>'<p><i>💬</i>'+escapeHtml(x.text)+' <span class="dg-hint">'+escapeHtml(x.time)+' · '+m1(x.sugar)+'</span></p>').join('');
+  if(cx.peaks&&cx.peaks.length){
+   inner+='<div class="dg-sub">Самые высокие замеры</div><div class="dg-evs">'+cx.peaks.map(e=>
+    '<div class="dg-ev"><div class="dg-ev-h"><b>'+m1(e.sugar)+'</b><span>'+escapeHtml(e.date)+' · '+escapeHtml(e.time)+'</span></div>'
+    +(e.comment?'<p><i>💬</i>'+escapeHtml(e.comment)+'</p>':'')
+    +cmLines(e.comments_nearby)+foodLines(e.short_nearby)+nightLine(e)+'</div>').join('')+'</div>';
+  }
+  if(cx.high_days&&cx.high_days.length){
+   inner+='<div class="dg-sub">Дни, где выше нормы было много замеров</div><div class="dg-evs">'+cx.high_days.map(e=>
+    '<div class="dg-ev"><div class="dg-ev-h"><b>'+escapeHtml(e.date)+'</b><span>выше '+rng(high)+': '+e.above_day+' из '+e.day_total+' · максимум '+m1(e.peak)+'</span></div>'
+    +cmLines(e.comments)+foodLines(e.meals)+nightLine(e)+'</div>').join('')+'</div>';
+  }
+  if(cx.repeated_food&&cx.repeated_food.length){
+   inner+='<div class="dg-sub">Блюда, которые повторялись рядом с высоким сахаром</div>'+list(cx.repeated_food.map(x=>x.food+' — '+x.times+' '+ruPlural(x.times,'раз','раза','раз')));
+  }
+  if(cx.night_avg_high_days!=null&&cx.night_avg_other_days!=null){
+   inner+='<div class="dg-foot">Ночной в среднем: в дни с высоким сахаром '+u1(cx.night_avg_high_days)+' ед., в остальные дни '+u1(cx.night_avg_other_days)+' ед. Это только сопоставление цифр, не причина.</div>';
+  }
+  inner+='<div class="dg-foot">«Рядом» — укол или замер за 3 часа до и в течение часа после высокого сахара.</div>';
+ }
+ return section('','🔍','Высокий сахар: что было рядом',inner);
+}
 function render(data){
  const body=$('digestBody');
  if(data&&data.missing){renderMissing(data);return;}
@@ -8774,6 +8847,7 @@ function render(data){
   nightInner+=chartBox('Ночной по дням','<div id="dg-dose-night" class="chart-wrap">'+waiting+'</div><div id="dg-dose-night-sum" class="dose-summary"></div><div id="dg-dose-night-tip" class="chart-tooltip" role="status"></div>');
  }else nightInner+=empty('За этот месяц нет записей ночного инсулина.');
  html+=section('','🌙','Ночной',nightInner);
+ html+=highsSection(st.context,ai,high);
 
  if(ai){
   html+=section('good','🌱','Что улучшилось',list(ai.improved));
