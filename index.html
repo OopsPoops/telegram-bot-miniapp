@@ -977,7 +977,7 @@ body.chat-open .bottom-nav-wrap{display:none}
 .metric.yesterday{--glow:82,103,232}
 .metric.yesterday .metric-latest{color:var(--muted)}
 /* --- Карточки «Вчера / Сегодня»: одна карточка = две стороны (завтрак / ужин) --- */
-.yd-group{--yd-h:228px;--yd-hc:76px;--yd-ease:cubic-bezier(.22,1,.36,1)}
+.yd-group{--yd-h:256px;--yd-hc:76px;--yd-ease:cubic-bezier(.22,1,.36,1)}
 .yd-carousel{align-items:flex-start;touch-action:pan-x pan-y;-webkit-user-select:none;user-select:none}
 .yd-page{display:flex;flex-direction:column}
 .yd-card{position:relative;perspective:1300px;-webkit-perspective:1300px;-webkit-tap-highlight-color:transparent;cursor:default}
@@ -1044,6 +1044,15 @@ body.chat-open .bottom-nav-wrap{display:none}
 .yd-tile.sk::after{display:none}
 .yd-foot{flex:none;height:28px;margin-top:9px;display:flex;align-items:center;gap:7px;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
 .yd-foot-title{font-size:12px;font-weight:750;color:var(--muted);margin-right:2px;flex:none}
+/* другие замеры сахара после укола (до и после показанного «через N часов»): низкий или высокий виден сразу */
+.yd-mid{flex:none;height:26px;margin-top:8px;display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent)}
+.yd-mid-none{font-size:12px;font-weight:650;color:var(--muted);opacity:.75}
+.yd-m{flex:none;display:inline-flex;align-items:baseline;gap:5px;padding:3px 9px;border-radius:99px;font-size:12.5px;font-weight:800;font-variant-numeric:tabular-nums;background:rgba(125,135,170,.15);color:var(--muted)}
+.yd-m small{font-size:11px;font-weight:600;opacity:.8}
+.yd-m.tone-lo{background:rgba(226,72,77,.16);color:var(--sg-lo)}
+.yd-m.tone-ok{background:rgba(35,146,90,.14);color:var(--sg-ok)}
+.yd-m.tone-hi{background:rgba(245,166,35,.17);color:var(--sg-hi)}
+.yd-mid-more{flex:none;font-size:11.5px;font-weight:700;color:var(--muted)}
 .yd-foot-none{font-size:12px;font-weight:650;color:var(--muted);opacity:.75}
 .yd-shot{flex:none;display:inline-flex;align-items:baseline;gap:5px;padding:5px 10px;border-radius:99px;background:rgba(245,166,35,.15);color:#a9690a;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
 .yd-shot small{font-size:11.5px;font-weight:600;opacity:.8}
@@ -1616,7 +1625,7 @@ button.st-ico:active{transform:scale(.88)}
 <section class="yd-card yd-top loading" aria-label="Загружаю приём пищи">
 <div class="yd-flipper"><div class="yd-face metric yesterday" data-meal="breakfast">
 <div class="yd-head"><div class="metric-icon yd-icon">🍳</div><div class="yd-hcopy"><div class="metric-name yd-title">Вчера</div><div class="metric-latest yd-sub"><span class="metric-skeleton"></span></div></div></div>
-<div class="yd-body"><div class="yd-strip"><div class="yd-tile sk"></div><div class="yd-tile sk"></div><div class="yd-tile sk"></div></div><div class="yd-foot"></div></div>
+<div class="yd-body"><div class="yd-strip"><div class="yd-tile sk"></div><div class="yd-tile sk"></div><div class="yd-tile sk"></div></div><div class="yd-mid"></div><div class="yd-foot"></div></div>
 </div></div></section>
 <div class="yd-today-wrap"><div class="yd-today-in"></div></div>
 </div>
@@ -6965,7 +6974,22 @@ function ydRenderFace(face,data,label,day){
  const pre=(data.pre_shots||[]).map(item=>'<span class="yd-shot"><small>до еды</small>+'+escapeHtml(item.value)+' ед. <small>'+escapeHtml(item.time)+'</small></span>');
  const post=(data.post_shots||[]).map(item=>'<span class="yd-shot">+'+escapeHtml(item.value)+' ед. <small>'+escapeHtml(item.time)+'</small></span>');
  const foot=(pre.length||post.length)?'<span class="yd-foot-title">💉 Подколка</span>'+pre.join('')+post.join(''):'<span class="yd-foot-none">💉 Без подколок</span>';
- body.innerHTML='<div class="yd-strip'+(delta?' has-delta':'')+'">'+tiles+'</div><div class="yd-foot">'+foot+'</div>';
+ body.innerHTML='<div class="yd-strip'+(delta?' has-delta':'')+'">'+tiles+'</div><div class="yd-mid">'+ydMidHtml(data.between)+'</div><div class="yd-foot">'+foot+'</div>';
+}
+// другие замеры после укола (кроме показанного «через N часов»): если их больше четырёх, показываем самые заметные (низкие, потом высокие), остальные — «+N»
+function ydMidHtml(list){
+ const items=(list||[]).map(item=>({...item,tone:sugarTone(item.value)}));
+ if(!items.length)return '<span class="yd-mid-none">🩸 Других замеров после укола не было</span>';
+ const rank={lo:0,hi:1,ok:2};
+ let shown=items,rest=0;
+ if(items.length>4){
+  shown=items.slice().sort((a,b)=>(rank[a.tone]??3)-(rank[b.tone]??3)||a.time.localeCompare(b.time)).slice(0,3).sort((a,b)=>a.time.localeCompare(b.time));
+  rest=items.length-shown.length;
+ }
+ const warn=items.some(x=>x.tone==='lo');
+ return '<span class="yd-foot-title">'+(warn?'⚠️':'🩸')+' Ещё замеры</span>'
+  +shown.map(x=>'<span class="yd-m'+(x.tone?' tone-'+x.tone:'')+'">'+escapeHtml(x.value)+' <small>'+escapeHtml(x.time)+'</small></span>').join('')
+  +(rest?'<span class="yd-mid-more">+'+rest+'</span>':'');
 }
 function ydPaintCard(card,day){
  const date=ydFormatDate(day),label=ydLabel(day);
