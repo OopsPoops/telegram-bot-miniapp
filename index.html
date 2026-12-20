@@ -1613,6 +1613,7 @@ button.st-ico:active{transform:scale(.88)}
 .qa-done[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.quick-grid.qa-edit .quick-button{animation:none;outline:2px dashed rgba(82,103,232,.45);outline-offset:-3px}}
 </style>
+<link rel="stylesheet" href="holidays.css">
 </head>
 <body class="app-intro">
 <main class="app">
@@ -7256,6 +7257,7 @@ window.stOpen=function(name){
   stRefresh();
 };
 const ST_PARENT={foodorder:'food'};
+window.stSetParent=function(name,parent){ST_PARENT[name]=parent;}; /* для страниц, которые создаются скриптом (праздники) */
 window.stBack=function(){const cur=document.querySelector('#screen-settings .st-page.active');stOpen((cur&&ST_PARENT[cur.dataset.p])||'root');};
 const sec=$('screen-settings');
 function edgeBack(get){
@@ -9897,5 +9899,8 @@ window.refreshDigest=function(){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)exit();else load();});   /* вернулись в приложение: подтягиваем порядок, который мог поменять другой пользователь */
 })();
 </script>
+<!-- праздничные оформления: движок и по файлу на каждый праздник -->
+<script src="holidays.js"></script>
+<script src="holiday-newyear.js"></script>
 </body>
 </html>
