@@ -1,0 +1,48 @@
+/* ============================================================
+   ПРАЗДНИЧНЫЕ ОФОРМЛЕНИЯ — общие стили движка (holidays.js)
+   Цвета конкретного праздника приходят из его файла как CSS-переменные --hol-*.
+   Всё лежит на отдельных слоях: не ловит нажатия и не двигает вёрстку.
+   ============================================================ */
+
+/* ---------- падающие частицы: позади всего содержимого, поверх фона-ауры ---------- */
+#holParticles{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+
+/* ---------- карточка-хозяин ---------- */
+.hol-host{position:relative;isolation:isolate}
+
+/* ---------- гирлянда на верхней границе ---------- */
+.hol-garland.hol-garland{position:absolute!important;left:0;right:0;top:0;height:16px;z-index:3;pointer-events:none;overflow:hidden;border-radius:inherit}
+.hol-garland svg{display:block;overflow:visible}
+.hol-garland .wire{fill:none;stroke:var(--hol-wire);stroke-width:.75;stroke-linecap:round}
+.hol-garland .anchors circle{fill:var(--hol-wire)}
+.hol-garland .cap{fill:none;stroke:var(--hol-wire);stroke-width:.9;stroke-linecap:round}
+.hol-garland .h{opacity:.30}
+.hol-garland .c{opacity:1}
+.hol-garland .b{animation:none}
+
+/* режимы свечения: <html data-hol-lights="…"> */
+:root[data-hol-lights="off"] .hol-garland .h{display:none}
+:root[data-hol-lights="off"] .hol-garland .c{fill:var(--hol-off)!important;opacity:.85}
+:root[data-hol-lights="soft"] .hol-garland .b{animation:holSoft var(--d,4s) ease-in-out var(--o,0s) infinite}
+:root[data-hol-lights="wave"] .hol-garland .b{animation:holWave 4.4s ease-in-out calc(var(--i,0) * -.22s) infinite}
+:root[data-hol-lights="random"] .hol-garland .b{animation:holRandom var(--d,4s) ease-in-out var(--o,0s) infinite}
+@keyframes holSoft{0%,100%{opacity:.58}50%{opacity:1}}
+@keyframes holWave{0%,100%{opacity:.5}18%{opacity:1}36%{opacity:.62}}
+@keyframes holRandom{0%{opacity:.5}9%{opacity:1}22%{opacity:.66}41%{opacity:.95}63%{opacity:.52}82%{opacity:1}100%{opacity:.5}}
+
+/* ---------- украшения в углах: под текстом, очень бледные ---------- */
+.hol-decor{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden;border-radius:inherit}
+.hol-decor .d{position:absolute;display:block}
+.hol-decor .d svg{display:block;width:100%;height:100%}
+.hol-decor .twig{color:var(--hol-twig)}
+.hol-decor .flake{color:var(--hol-flake)}
+
+/* ---------- настройки ---------- */
+.hol-ico{font-size:16px;line-height:1;display:grid;place-items:center}
+.hol-date{width:84px;text-align:center}
+.hol-date:disabled{opacity:.55}
+
+/* ---------- бережём батарею и вестибулярку ---------- */
+@media (prefers-reduced-motion:reduce){
+  .hol-garland .b{animation:none!important}
+}
