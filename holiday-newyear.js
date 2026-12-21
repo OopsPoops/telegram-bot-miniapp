@@ -35,7 +35,7 @@
       { key: 'snow', type: 'choice', title: 'Снег', default: 'low',
         options: [['off', 'Выкл'], ['low', 'Немного'], ['mid', 'Средне'], ['high', 'Много']],
         foot: 'Мелкие полупрозрачные снежинки на фоне всех страниц. «Немного» — самый ненавязчивый вариант.' },
-      { key: 'lights', type: 'choice', title: 'Гирлянды', default: 'soft',
+      { key: 'lights', type: 'choice', title: 'Мерцание гирлянд', default: 'soft',
         options: [
           ['off', 'Выкл', 'Гирлянда на месте, но не горит'],
           ['steady', 'Ровный свет', 'Без мерцания'],
@@ -43,6 +43,11 @@
           ['wave', 'Бегущая волна', 'Свет плавно бежит по гирлянде'],
           ['random', 'Живые огоньки', 'Каждый мерцает сам по себе']
         ] },
+      { key: 'colors', type: 'choice', title: 'Цвет гирлянд', default: 'warm',
+        options: [['warm', 'Тёплый свет', 'Спокойные жёлто-янтарные огоньки'], ['multi', 'Разноцветная', 'Мягкие красные, жёлтые, зелёные, голубые огоньки']] },
+      { key: 'sound', type: 'choice', title: 'Звук нажатий', default: 'soft',
+        options: [['off', 'Выкл'], ['soft', 'Тихо', 'Нежный новогодний «дзынь» при нажатии'], ['normal', 'Громче']],
+        foot: 'Если на телефоне включён беззвучный режим, звука может не быть.' },
       { key: 'decor', type: 'switch', title: 'Украшения на карточках', label: 'Снежинки и веточки',
         desc: 'Едва заметные, в углах карточек', default: true }
     ],
@@ -51,13 +56,23 @@
     effects: {
       snow: {
         engine: 'particles', setting: 'snow',
-        levels: { low: 18, mid: 34, high: 56 },                       // число снежинок на экран 390×844
-        flake: { size: [.8, 2.3], speed: [10, 28], sway: [5, 16], alpha: [.24, .6], colorLight: '118,150,222', colorDark: '255,255,255' }
+        levels: { low: 40, mid: 120, high: 280 },                     // число снежинок на экран 390×844 («много» — настоящая метель)
+        flake: { size: [.8, 2.6], speed: [10, 34], sway: [5, 18], alpha: [.24, .66], colorLight: '118,150,222', colorDark: '255,255,255' }
       },
       garland: {
         engine: 'garland', setting: 'lights',
         targets: ['#screen-home .metric', '#screen-home .yd-face'],
-        palette: ['#ffd88a', '#ffc470', '#ffe9b8', '#ffb9a0']          // тёплый жёлтый, янтарь, светлый, чуть розоватый
+        paletteSetting: 'colors',
+        palettes: {
+          warm: ['#ffd88a', '#ffc470', '#ffe9b8', '#ffb9a0'],          // тёплый жёлтый, янтарь, светлый, чуть розоватый
+          multi: ['#ff8f8f', '#ffd36e', '#8fe0a8', '#8cc0ff', '#c9a4ff', '#ff9fcf']   // мягкие красный, жёлтый, зелёный, голубой, сиреневый, розовый
+        }
+      },
+      tap: {
+        engine: 'chime', setting: 'sound',
+        levels: { soft: .09, normal: .22 },                            // громкость
+        notes: [1318.5, 1568, 1760, 1975.5, 2349.3, 2637],             // пентатоника: любая последовательность звучит красиво
+        partials: [[1, 1, 1.3], [2.01, .26, .8], [2.76, .34, .65], [5.4, .1, .3], [1.004, .5, 1.1]]
       },
       decor: {
         engine: 'decor', setting: 'decor',
