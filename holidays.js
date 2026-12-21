@@ -9,9 +9,10 @@
      cssVars {light:{…}, dark:{…}}  — цвета праздника (CSS-переменные);
      settings [...]                  — какие настройки есть у праздника (из них строится страница в «Оформлении»);
      effects  {имя:{engine, …}}      — какие эффекты включать: движки 'particles' (падающие частицы), 'garland'
-                                       (гирлянды на верхней границе карточек), 'decor' (мелкие детали в углах).
+                                       (гирлянды на верхней границе карточек), 'decor' (мелкие детали в углах), 'chime' (звук при нажатии).
 
-   Состояние хранится на устройстве (localStorage 'sema-holidays'), как и тёмная тема.
+   Настройки ОБЩИЕ для всех пользователей бота (как порядок графиков): хранятся на сервере (действия holiday_settings /
+   holiday_settings_set), а в localStorage 'sema-holidays' лежит только копия, чтобы оформление показывалось сразу при открытии.
    Активен не больше одного праздника: первый из включённых, чей период сейчас идёт (или без периода).
    ============================================================ */
 (function () {
@@ -21,6 +22,8 @@
   var state = {};            // id → { enabled, auto, from, to, ...значения настроек }
   var running = [];          // запущенные эффекты текущего праздника
   var activeId = null;
+  var localSaved = {};       // для каких праздников в localStorage уже были настройки (для разового переноса на сервер)
+  var lastChime = null;      // функция «проиграть звук» работающего движка chime (для проверки звука в настройках)
   var reduceMotion = false;
   try { reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 
@@ -63,12 +66,61 @@
     try { saved = JSON.parse(localStorage.getItem(STORE) || '{}') || {}; } catch (e) {}
     HOLIDAYS.forEach(function (h) {
       var base = defaultsFor(h), mine = (saved.items && saved.items[h.id]) || {};
+      localSaved[h.id] = !!(saved.items && saved.items[h.id]);
       state[h.id] = Object.assign(base, mine);
       if (!parseDM(state[h.id].from)) state[h.id].from = h.period.from;
       if (!parseDM(state[h.id].to)) state[h.id].to = h.period.to;
     });
   }
-  function save() { try { localStorage.setItem(STORE, JSON.stringify({ v: 1, items: state })); } catch (e) {} }
+  function saveLocal() { try { localStorage.setItem(STORE, JSON.stringify({ v: 1, items: state })); } catch (e) {} }
+
+  /* ---------- общие настройки на сервере ---------- */
+  var pendingSave = {}, saveTimer = 0, saving = 0, lastEdit = 0, remoteTries = 0;
+  function toast(text) {
+    document.querySelectorAll('[data-hol-toast]').forEach(function (el) {
+      if (typeof window.setToast === 'function') window.setToast(el, text, text ? 'error' : '');
+      else el.textContent = text;
+    });
+  }
+  function save(id) {                     // записать: сразу в копию на устройстве, через долю секунды — на сервер
+    saveLocal(); lastEdit = Date.now();
+    if (!id) return;
+    pendingSave[id] = true; clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 350);
+  }
+  function flushSave() {
+    var ids = Object.keys(pendingSave); pendingSave = {};
+    ids.forEach(function (id) {
+      if (typeof api !== 'function') return;
+      saving++;
+      api('holiday_settings_set', { id: id, values: state[id] }).then(function () { toast(''); })
+        .catch(function (e) { toast('Не удалось сохранить для всех: ' + (e && e.message ? e.message : e)); })
+        .then(function () { saving--; });
+    });
+  }
+  function adoptRemote(items) {
+    var changed = false;
+    HOLIDAYS.forEach(function (h) {
+      var srv = items[h.id];
+      if (!srv) return;
+      var next = Object.assign(defaultsFor(h), srv);
+      if (!parseDM(next.from)) next.from = h.period.from;
+      if (!parseDM(next.to)) next.to = h.period.to;
+      if (JSON.stringify(next) !== JSON.stringify(state[h.id])) { state[h.id] = next; changed = true; }
+    });
+    if (changed) { saveLocal(); apply(); }
+  }
+  function remoteLoad() {                 // сервер — источник правды: настройки одни на всех
+    if (typeof api !== 'function' || saving || Object.keys(pendingSave).length || Date.now() - lastEdit < 2500) return;
+    api('holiday_settings').then(function (r) {
+      var items = (r && r.items) || {};
+      adoptRemote(items);
+      HOLIDAYS.forEach(function (h) {     // на сервере про этот праздник ещё ничего нет, а на устройстве уже настроено — переносим
+        if (!items[h.id] && localSaved[h.id]) { localSaved[h.id] = false; pendingSave[h.id] = true; clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 100); }
+      });
+    }).catch(function () {
+      if (++remoteTries <= 4) setTimeout(remoteLoad, 2500 * remoteTries);   // Telegram или сеть ещё не готовы
+    });
+  }
 
   function isActiveNow(h) {
     var s = state[h.id];
@@ -170,9 +222,9 @@
      ДВИЖОК 2: гирлянды на верхней границе карточек
      Тонкий провис провода и маленькие огоньки; режим мерцания — атрибут data-hol-lights на <html>
      ============================================================ */
-  function garlandEngine(h, cfg, value) {
+  function garlandEngine(h, cfg, value, s) {
     var hosts = new Map(), ro = null, mo = null, timer = 0, stopped = false, seq = 0;
-    var palette = cfg.palette || ['#ffd88a', '#ffc470', '#ffe9b8'];
+    var palette = (cfg.palettes && cfg.paletteSetting && cfg.palettes[s[cfg.paletteSetting]]) || cfg.palette || ['#ffd88a', '#ffc470', '#ffe9b8'];
     var root = document.documentElement;
     root.dataset.holLights = value || 'soft';
 
@@ -284,7 +336,53 @@
     };
   }
 
-  var ENGINES = { particles: particlesEngine, garland: garlandEngine, decor: decorEngine };
+  /* ============================================================
+     ДВИЖОК 4: звук при нажатии («дзынь» — стеклянный колокольчик, синтезируется на лету, без файлов)
+     ============================================================ */
+  function chimeEngine(h, cfg, value) {
+    var vol = (cfg.levels || {})[value];
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!vol || !AC) return null;
+    var ctx = null, last = 0, prev = -1;
+    var notes = cfg.notes || [1568, 1760, 2093, 2349];
+    var partials = cfg.partials || [[1, 1, 1.2], [2.76, .34, .6], [5.4, .1, .3]];   // [множитель частоты, громкость, затухание сек]
+    function audio() {
+      if (!ctx) { try { ctx = new AC(); } catch (e) { return null; } }
+      if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+      return ctx;
+    }
+    function play() {
+      var now = performance.now();
+      if (now - last < 70) return;          // частые нажатия не сливаются в трескотню
+      last = now;
+      var c = audio();
+      if (!c) return;
+      var i; do { i = Math.floor(Math.random() * notes.length); } while (notes.length > 1 && i === prev);
+      prev = i;
+      var f = notes[i] * (1 + (Math.random() - .5) * .004), t0 = c.currentTime + .004;
+      var master = c.createGain(); master.gain.value = vol; master.connect(c.destination);
+      partials.forEach(function (p) {
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = 'sine'; o.frequency.value = f * p[0];
+        g.gain.setValueAtTime(.0001, t0);
+        g.gain.exponentialRampToValueAtTime(p[1], t0 + .004);
+        g.gain.exponentialRampToValueAtTime(.0001, t0 + p[2]);
+        o.connect(g); g.connect(master);
+        o.start(t0); o.stop(t0 + p[2] + .05);
+      });
+      setTimeout(function () { try { master.disconnect(); } catch (e) {} }, (Math.max.apply(null, partials.map(function (p) { return p[2]; })) + .3) * 1000);
+    }
+    function onClick() { if (!document.hidden) play(); }
+    document.addEventListener('click', onClick, true);
+    lastChime = play;
+    return function stop() {
+      document.removeEventListener('click', onClick, true);
+      if (lastChime === play) lastChime = null;
+      if (ctx) { try { ctx.close(); } catch (e) {} ctx = null; }
+    };
+  }
+
+  var ENGINES = { particles: particlesEngine, garland: garlandEngine, decor: decorEngine, chime: chimeEngine };
 
   /* ---------- применение: что сейчас должно работать ---------- */
   function varsStyle(h) {
@@ -311,8 +409,8 @@
       var cfg = h.effects[name], engine = ENGINES[cfg.engine];
       if (!engine) return;
       var value = cfg.setting ? s[cfg.setting] : true;
-      if (cfg.engine !== 'garland' && (value === 'off' || value === false)) return; // для гирлянды «выкл» — это погасшая, но видимая
-      try { var stop = engine(h, cfg, value); if (stop) running.push(stop); } catch (e) { console.error('Праздничный эффект «' + name + '»:', e); }
+      if (cfg.engine !== 'garland' && (value === 'off' || value === false)) return; // для гирлянды «выкл» — это погасшая, но видимая (меняется режим, а не наличие)
+      try { var stop = engine(h, cfg, value, s); if (stop) running.push(stop); } catch (e) { console.error('Праздничный эффект «' + name + '»:', e); }
     });
     refreshUi();
   }
@@ -355,7 +453,7 @@
           + (item.foot ? '<div class="st-foot">' + esc(item.foot) + '</div>' : '');
       }
     });
-    out += '<div class="st-foot">Настройка только на этом устройстве.</div>';
+    out += '<div class="st-foot">Настройки общие: меняются сразу у всех пользователей бота.</div><div class="toast st-toast" data-hol-toast></div>';
     return out;
   }
 
@@ -393,7 +491,7 @@
     if (!theme || !screen) return;
     if (!$('holidayNav')) {
       var wrap = document.createElement('div');
-      wrap.innerHTML = '<div class="st-sec">Праздники</div><div class="st-card" id="holidayNav"></div><div class="st-foot">Праздничное оформление включается вручную или само — в выбранные даты.</div>';
+      wrap.innerHTML = '<div class="st-sec">Праздники</div><div class="st-card" id="holidayNav"></div><div class="st-foot">Праздничное оформление включается вручную или само — в выбранные даты. Настройки общие для всех.</div>';
       while (wrap.firstChild) theme.appendChild(wrap.firstChild);
     }
     $('holidayNav').innerHTML = navHtml();
@@ -422,7 +520,8 @@
     } else {
       s[key] = !s[key];
     }
-    save(); haptic(); apply();
+    save(id); haptic(); apply();
+    if (key === 'sound' && s.sound !== 'off' && lastChime) setTimeout(lastChime, 40);   // сразу слышно, как звучит
   }
 
   function bind() {
@@ -446,8 +545,9 @@
       if (e.key === 'Enter' && e.target.classList && e.target.classList.contains('hol-date')) e.target.blur();
     });
     // период мог начаться или закончиться, пока приложение было открыто
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) recheck(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { recheck(); remoteLoad(); } });
     setInterval(recheck, 15 * 60 * 1000);
+    setInterval(remoteLoad, 5 * 60 * 1000);          // настройки могли поменять другие пользователи
   }
   function recheck() {
     var h = findActive();
@@ -459,13 +559,13 @@
   function start() {
     if (started) return;
     started = true;
-    load(); mountSettings(); bind(); apply();
+    load(); mountSettings(); bind(); apply(); remoteLoad();
   }
   window.SemaHolidays = {
     register: function (h) {            // добавить праздник: вызывается из holiday-….js
       HOLIDAYS = HOLIDAYS.filter(function (x) { return x.id !== h.id; });
       HOLIDAYS.push(h);
-      if (started) { load(); mountSettings(); apply(); }
+      if (started) { load(); mountSettings(); apply(); remoteLoad(); }
     },
     refresh: apply,
     active: function () { return activeId; },
