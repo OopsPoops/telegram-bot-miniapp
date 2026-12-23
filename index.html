@@ -1224,6 +1224,18 @@ button.st-ico:active{transform:scale(.88)}
 .cm-text{display:block;width:100%;box-sizing:border-box;min-height:92px;border:1.5px solid var(--line);border-radius:15px;background:var(--input-bg);color:var(--input-text);font:inherit;font-size:16px;line-height:1.35;padding:12px 14px;resize:none;transition:border-color .2s}
 .cm-text:focus{outline:0;border-color:var(--teal)}
 .cm-text::placeholder{color:var(--muted)}
+/* правка записи из окна дня */
+.ee-top{z-index:60}
+.ee-row{display:flex;gap:10px;margin:14px 0 10px}
+.ee-f{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted)}
+.ee-f input{width:100%;box-sizing:border-box;height:48px;border:1.5px solid var(--line);border-radius:14px;background:var(--input-bg);color:var(--input-text);font:inherit;font-size:17px;font-weight:700;padding:0 12px;transition:border-color .2s}
+.ee-f input:focus{outline:0;border-color:var(--teal)}
+.ee-note{margin-bottom:12px}
+.ee-note .cm-text{min-height:64px}
+.dp-c[data-ek]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:background .15s,transform .15s}
+.dp-c.pressing{background:rgba(125,135,170,.16);border-radius:10px;transform:scale(.985)}
+.dp-hint{margin-top:4px;text-align:center;font-size:11px;font-weight:600;color:var(--muted);opacity:.7}
+
 .cm-count{margin:5px 3px 12px;text-align:right;font-size:11.5px;font-weight:650;color:var(--muted)}
 .cm-del{color:#d4543c}
 .cm-del[hidden]{display:none}
@@ -2265,6 +2277,20 @@ button.st-ico:active{transform:scale(.88)}
 <div class="cm-count" id="commentCount">0/200</div>
 <div class="food-actions"><button class="food-skip cm-del" id="commentClear" type="button" hidden onclick="submitComment(true)">Удалить</button><button class="food-skip" type="button" onclick="closeCommentSheet()">Отмена</button><button class="food-save" id="commentSave" type="button" onclick="submitComment()">Сохранить</button></div>
 <div class="toast" id="commentToast"></div>
+</section>
+</div>
+
+<!-- === ПРАВКА ЗАПИСИ ИЗ ОКНА ДНЯ === -->
+<div class="food-backdrop ee-top" id="entryEditBackdrop">
+<section class="food-sheet" role="dialog" aria-modal="true" aria-labelledby="eeTitle">
+<div class="food-top"><div class="food-ico" id="eeIco">🩸</div><div><div class="food-title" id="eeTitle">Изменить запись</div><div class="food-sub" id="eeSub"></div></div></div>
+<div class="ee-row">
+<label class="ee-f"><span>Время</span><input id="eeTime" type="time" step="60" aria-label="Время записи"></label>
+<label class="ee-f"><span id="eeValLabel">Сахар, ммоль/л</span><input id="eeValue" type="text" inputmode="decimal" autocomplete="off" aria-label="Значение"></label>
+</div>
+<label class="ee-f ee-note"><span id="eeNoteLabel">Комментарий</span><textarea class="cm-text" id="eeNote" rows="2" maxlength="200" enterkeyhint="done" autocomplete="off"></textarea></label>
+<div class="food-actions"><button class="food-skip" id="eeCancel" type="button">Отмена</button><button class="food-save" id="eeSave" type="button">Сохранить</button></div>
+<div class="toast" id="eeToast"></div>
 </section>
 </div>
 
@@ -5358,19 +5384,10 @@ function measurementWord(count){
   return 'измерений';
 }
 function timeAxisWindow(points){
-  const minutes=[...new Set(points.map(row=>row.timeObj.minutes))].sort((a,b)=>a-b);
-  if(!minutes.length)return {start:0,duration:1440};
-  let largestGap=-1,gapIndex=0;
-  for(let index=0;index<minutes.length;index++){
-   const next=index===minutes.length-1?minutes[0]+1440:minutes[index+1];
-   const gap=next-minutes[index];
-   if(gap>largestGap){largestGap=gap;gapIndex=index;}
-  }
-  let start=minutes[(gapIndex+1)%minutes.length]-60;
-  let end=minutes[gapIndex]+60;
-  if(end<=start)end+=1440;
-  if(end-start>=1440)return {start:0,duration:1440};
-  return {start:((start%1440)+1440)%1440,duration:end-start};
+  /* Ось времени суток на графиках — всегда целые сутки, 00:00 → 24:00.
+     Раньше окно сжималось до часов с данными и начиналось после самой длинной паузы, из-за чего «ночные» часы
+     (0–4) оказывались справа, после вечера. */
+  return {start:0,duration:1440};
 }
 function formatClockHour(value){
   const hour=((Math.floor(value/60)%24)+24)%24;
@@ -5433,11 +5450,12 @@ function renderTimeChart(id,groups,{metric,tooltipId,connect=true,emptyText,week
   }
   const firstHour=Math.ceil(timeWindow.start/60)*60,lastMinute=timeWindow.start+timeWindow.duration;
   const ticks=[];
-  for(let minute=firstHour;minute<=lastMinute;minute+=60)ticks.push(minute);
+  const tickStep=timeWindow.duration>=1440?120:60; /* сутки целиком — подписи через 2 часа: 0, 2, 4 … 24, чтобы не слипались */
+  for(let minute=firstHour;minute<=lastMinute;minute+=tickStep)ticks.push(minute);
   ticks.forEach(minute=>{
-   const position=x(minute%1440);
+   const position=margin.left+((minute-timeWindow.start)/timeWindow.duration)*plotW; /* 24:00 — правый край, а не левый */
    const anchor='middle';
-   const label=formatClockHour(minute);
+   const label=minute>0&&minute%1440===0?'24':formatClockHour(minute);
    idealLines+=`<line class="chart-grid-ideal" x1="${position}" y1="${margin.top}" x2="${position}" y2="${margin.top+plotH}"/>`;
    svg+=`<line class="chart-grid" x1="${position}" y1="${margin.top}" x2="${position}" y2="${margin.top+plotH}"/><text x="${position}" y="${height-17}" text-anchor="${anchor}">${label}</text>`;
   });
@@ -7945,7 +7963,7 @@ function dpHtml(spec,multi){
  const sugars=spec.sugars.slice().sort((a,b)=>a.m-b.m),shots=spec.shots.slice().sort((a,b)=>a.m-b.m);
  const avg=sugars.length?sugars.reduce((a,x)=>a+x.v,0)/sugars.length:null;
  const sum=shots.reduce((a,x)=>a+x.v,0);
- const cell=(x,fmt,sugar)=>{const f=x&&(sugar?(x.c||x.comment):(x.f||x.food));return x?'<div class="dp-c'+(f?' has-food':'')+'"><span class="dp-t">'+x.t+'</span>'+fmt(x)+(f?'<div class="dp-food'+(sugar?' cmt':'')+'" onclick="event.stopPropagation();this.classList.toggle(\'open\')">'+escapeHtml(f)+'</div>':'')+'</div>':'<div class="dp-c"></div>';};
+ const cell=(x,fmt,sugar)=>{const f=x&&(sugar?(x.c||x.comment):(x.f||x.food));return x?'<div class="dp-c'+(f?' has-food':'')+'"'+(spec.edit?' data-ek="'+(sugar?'sugar':'insulin')+'" data-et="'+x.t+'" data-ev="'+x.v+'"':'')+'><span class="dp-t">'+x.t+'</span>'+fmt(x)+(f?'<div class="dp-food'+(sugar?' cmt':'')+'" onclick="event.stopPropagation();this.classList.toggle(\'open\')">'+escapeHtml(f)+'</div>':'')+'</div>':'<div class="dp-c"></div>';};
  /* инсулин ставим на одну строку с ближайшим по времени сахаром (до часа в обе стороны) */
  const pairs=[],near=[];
  sugars.forEach((sg,si)=>shots.forEach((sh,hi)=>{const dd=Math.abs(sh.m-sg.m);if(dd<=60)near.push({si,hi,dd});}));
@@ -7965,8 +7983,97 @@ function dpHtml(spec,multi){
   +(multi?'<div class="dp-nav"><button class="dp-prev" type="button" aria-label="Предыдущий день">‹</button><button class="dp-next" type="button" aria-label="Следующий день">›</button></div>':'')
   +'<button class="dp-close" type="button" aria-label="Закрыть">×</button></header>'
   +(spec.sumHtml||'')+(spec.note||'')+'<div class="dp-tl"><div class="dp-tlh"><span>🩸 Сахар</span><span>💉 Инсулин</span></div><div class="dp-list">'+timeline+'</div></div>'
-  +(foot?'<footer class="dp-foot">'+foot+'</footer>':'')+'</section>';
+  +(foot?'<footer class="dp-foot">'+foot+'</footer>':'')+(spec.edit?'<div class="dp-hint">Зажми запись, чтобы изменить</div>':'')+'</section>';
 }
+
+/* ===== Правка записи из окна дня: зажми строку сахара или инсулина → окно «Изменить» (время, значение, комментарий / еда) ===== */
+const EE_HOLD_MS=500;
+function dpBindHold(el){
+ let timer=0,sx=0,sy=0,cell=null,swallowUntil=0;
+ const clear=()=>{clearTimeout(timer);timer=0;if(cell)cell.classList.remove('pressing');cell=null;};
+ el.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  const c=e.target.closest&&e.target.closest('.dp-c[data-ek]');
+  if(!c)return;
+  clear();cell=c;sx=e.clientX;sy=e.clientY;c.classList.add('pressing');
+  timer=setTimeout(()=>{
+   timer=0;swallowUntil=Date.now()+800;
+   const target=cell;cell=null;if(target)target.classList.remove('pressing');
+   if(typeof selectionHaptic==='function')selectionHaptic();
+   if(target)entryEditOpen(target);
+  },EE_HOLD_MS);
+ });
+ el.addEventListener('pointermove',e=>{if(timer&&(Math.abs(e.clientX-sx)>9||Math.abs(e.clientY-sy)>9))clear();});
+ ['pointerup','pointercancel','pointerleave'].forEach(name=>el.addEventListener(name,()=>{if(timer)clear();}));
+ el.addEventListener('scroll',clear,true);
+ el.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.dp-c[data-ek]'))e.preventDefault();});
+ el.addEventListener('click',e=>{if(Date.now()<swallowUntil){e.stopPropagation();e.preventDefault();}},true); /* отпускание после долгого нажатия — не «клик» */
+}
+const eeState={kind:'',date:'',time:'',value:0,busy:false};
+function eeNum(v){return String(v).replace('.',',');}
+function entryEditOpen(cell){
+ const spec=dpState.cur;
+ if(!spec||!spec.edit)return;
+ const kind=cell.dataset.ek,time=cell.dataset.et,value=Number(cell.dataset.ev);
+ const list=kind==='sugar'?spec.sugars:spec.shots;
+ const item=list.find(x=>x.t===time&&Math.abs(x.v-value)<1e-9)||{};
+ Object.assign(eeState,{kind,date:spec.edit.date,time,value,busy:false});
+ const sugar=kind==='sugar';
+ $('eeIco').textContent=sugar?'🩸':'💉';
+ $('eeTitle').textContent=sugar?'Изменить сахар':'Изменить инсулин';
+ $('eeSub').textContent=spec.edit.date+' · '+time+' · '+eeNum(value)+(sugar?' ммоль/л':' ед.');
+ $('eeTime').value=/^\d{1,2}:\d{2}$/.test(time)?time.padStart(5,'0'):'';
+ $('eeValLabel').textContent=sugar?'Сахар, ммоль/л':'Доза, ед.';
+ const val=$('eeValue');val.value=eeNum(value);val.inputMode=sugar?'decimal':'numeric';
+ $('eeNoteLabel').textContent=sugar?'Комментарий':'Еда';
+ const note=$('eeNote');note.value=(sugar?(item.c||item.comment):(item.f||item.food))||'';note.placeholder=sugar?'Например: стресс, после прогулки…':'Что было съедено';
+ note.maxLength=sugar?200:300;
+ const save=$('eeSave');save.textContent='Сохранить';save.disabled=false;
+ setToast($('eeToast'),'');
+ $('entryEditBackdrop').classList.add('visible');
+}
+function entryEditClose(){
+ if(eeState.busy)return;
+ $('entryEditBackdrop').classList.remove('visible');
+ ['eeTime','eeValue','eeNote'].forEach(id=>{try{$(id).blur();}catch(e){}});
+}
+async function entryEditSave(){
+ if(eeState.busy)return;
+ const sugar=eeState.kind==='sugar',toast=$('eeToast'),save=$('eeSave');
+ const time=$('eeTime').value.trim(),raw=$('eeValue').value.trim().replace(',','.'),num=Number(raw);
+ if(!/^\d{1,2}:\d{2}$/.test(time)){setToast(toast,'Укажи время','error');return;}
+ if(!raw||!isFinite(num)){setToast(toast,'Укажи значение числом','error');return;}
+ if(sugar&&(num<2||num>20)){setToast(toast,'Сахар — от 2 до 20','error');return;}
+ if(!sugar&&(!Number.isInteger(num)||num<1||num>20)){setToast(toast,'Инсулин — целое число от 1 до 20','error');return;}
+ const note=$('eeNote').value.replace(/\s+/g,' ').trim();
+ eeState.busy=true;save.disabled=true;save.textContent='Сохраняю…';setToast(toast,'');
+ try{
+  await api('entry_edit',{kind:eeState.kind,entry:{date:eeState.date,time:eeState.time,value:eeState.value},changes:{time,value:raw,note}});
+  uiHaptic('success');
+  /* всё, что считается из записей, перечитает данные: окна дня, графики, карточки главной, похожие случаи */
+  invalidateHistoryWindow();
+  try{insSim.stale=true;}catch(e){}try{nSim.stale=true;}catch(e){}try{mSim.stale=true;}catch(e){}
+  try{await getHistory(true);}catch(e){console.error(e);}
+  const list=document.querySelector('#dayPopup .dp-list'),top=list?list.scrollTop:0;
+  if($('dayPopup')){dpRender();const l2=document.querySelector('#dayPopup .dp-list');if(l2)l2.scrollTop=top;}
+  if(typeof loadHomeCards==='function')loadHomeCards(false);
+  save.textContent='Сохранено ✓';eeState.busy=false;
+  setTimeout(entryEditClose,450);
+ }catch(error){
+  eeState.busy=false;save.disabled=false;save.textContent='Сохранить';
+  setToast(toast,'Не удалось сохранить: '+error.message,'error');
+  uiHaptic('error');
+  if(typeof handleAccessError==='function')handleAccessError(error);
+ }
+}
+(function(){
+ const bd=$('entryEditBackdrop');
+ if(!bd)return;
+ bd.addEventListener('click',e=>{if(e.target===bd)entryEditClose();});
+ $('eeCancel').addEventListener('click',entryEditClose);
+ $('eeSave').addEventListener('click',entryEditSave);
+ ['eeTime','eeValue'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();entryEditSave();}}));
+})();
 function dpMoreCheck(){
  const el=$('dayPopup');
  if(!el)return;
@@ -7978,6 +8085,7 @@ function dpRender(){
  const el=$('dayPopup');
  if(!el)return;
  const spec=dpState.specs[dpState.idx]();
+ dpState.cur=spec;
  el.innerHTML=dpHtml(spec,dpState.specs.length>1);
  if(dpState.noWrap){ /* листание по дням: на краях стрелка неактивна, по кругу не ходим */
   const pv=el.querySelector('.dp-prev'),nx=el.querySelector('.dp-next');
@@ -8041,6 +8149,7 @@ function dpOpen(specs,idx,opts){
   if(e.target.closest('.dp-prev')){dpNav(-1);return;}
   if(e.target.closest('.dp-next')){dpNav(1);}
  });
+ dpBindHold(el);
  let sx=0,sy=0;
  el.addEventListener('touchstart',e=>{if(e.touches.length===1){sx=e.touches[0].clientX;sy=e.touches[0].clientY;}},{passive:true});
  el.addEventListener('touchend',e=>{
@@ -8061,7 +8170,7 @@ function daySpec(off,opts){
  }
  const dt=new Date();dt.setHours(12,0,0,0);dt.setDate(dt.getDate()+off);
  const dm=dt.getFullYear()===new Date().getFullYear()?d.dm:d.dm+'.'+dt.getFullYear(); /* год — для дат из «Календаря» прошлого года */
- return {name:d.name,sub:d.name.toLowerCase()===d.wd?dm:dm+' · '+d.wd,sugars:ix.sugar.get(d.key)||[],shots:ix.ins.get(d.key)||[],night:night?{value:night.value,approx:night.approx}:null,sumHtml};
+ return {name:d.name,sub:d.name.toLowerCase()===d.wd?dm:dm+' · '+d.wd,sugars:ix.sugar.get(d.key)||[],shots:ix.ins.get(d.key)||[],night:night?{value:night.value,approx:night.approx}:null,sumHtml,edit:{date:d.key.split('-').reverse().join('.')}};
 }
 function openDayPopup(off,opts){
  if(!hist)return;
@@ -8092,7 +8201,7 @@ function nightCaseSpecs(){
  const data=nSim.data,cases=(data&&data.cases)||[],n=cases.length;
  return cases.map((c,i)=>()=>{
   const day=caseDay(c),t=target();
-  return {name:'Топ '+(i+1)+' из '+n,sub:caseDateWd(c.date),sugars:day.sugars,shots:day.shots,night:{value:c.basal},mark:c.sugar.time,
+  return {name:'Вечер '+(i+1)+' из '+n,sub:caseDateWd(c.date),sugars:day.sugars,shots:day.shots,night:{value:c.basal},mark:c.sugar.time,
    sumHtml:'<div class="dp-sum">'+nightHead()+nightCaseRow(c,t,'')+'</div>'};
  });
 }
