@@ -1226,14 +1226,21 @@ button.st-ico:active{transform:scale(.88)}
 .cm-text::placeholder{color:var(--muted)}
 /* правка записи из окна дня */
 .ee-top{z-index:60}
-.ee-row{display:flex;gap:10px;margin:14px 0 10px}
-.ee-f{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted)}
-.ee-f input{width:100%;box-sizing:border-box;height:48px;border:1.5px solid var(--line);border-radius:14px;background:var(--input-bg);color:var(--input-text);font:inherit;font-size:17px;font-weight:700;padding:0 12px;transition:border-color .2s}
+.ee-row{display:flex;gap:14px;margin:14px 0 10px}
+.ee-f{flex:none;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted)}
+.ee-row .ee-f:first-child{width:124px}
+.ee-row .ee-f:last-child{width:104px}
+.ee-f input{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;height:46px;border:1.5px solid var(--line);border-radius:14px;background:var(--input-bg);color:var(--input-text);font:inherit;font-size:17px;font-weight:700;padding:0 10px;text-align:left;-webkit-appearance:none;appearance:none;transition:border-color .2s}
+.ee-f input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
+.ee-note{display:flex;width:100%}
 .ee-f input:focus{outline:0;border-color:var(--teal)}
 .ee-note{margin-bottom:12px}
 .ee-note .cm-text{min-height:64px}
-.dp-c[data-ek]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:background .15s,transform .15s}
-.dp-c.pressing{background:rgba(125,135,170,.16);border-radius:10px;transform:scale(.985)}
+.dp-c[data-ek]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:background .15s}
+.dp-c[data-ek]{position:relative}
+.dp-c.pressing{isolation:isolate}
+.dp-c.pressing::before{content:"";position:absolute;z-index:-1;top:-8px;bottom:-8px;left:-4px;right:-6px;border-radius:11px;background:rgba(125,135,170,.2)}
+.dp-c+.dp-c.pressing::before{left:-6px;right:-4px}
 .dp-hint{margin-top:4px;text-align:center;font-size:11px;font-weight:600;color:var(--muted);opacity:.7}
 
 .cm-count{margin:5px 3px 12px;text-align:right;font-size:11.5px;font-weight:650;color:var(--muted)}
@@ -8026,7 +8033,7 @@ function entryEditOpen(cell){
  $('eeValLabel').textContent=sugar?'Сахар, ммоль/л':'Доза, ед.';
  const val=$('eeValue');val.value=eeNum(value);val.inputMode=sugar?'decimal':'numeric';
  $('eeNoteLabel').textContent=sugar?'Комментарий':'Еда';
- const note=$('eeNote');note.value=(sugar?(item.c||item.comment):(item.f||item.food))||'';note.placeholder=sugar?'Например: стресс, после прогулки…':'Что было съедено';
+ const note=$('eeNote');note.value=(sugar?(item.c||item.comment):(item.f||item.food))||'';note.placeholder='';
  note.maxLength=sugar?200:300;
  const save=$('eeSave');save.textContent='Сохранить';save.disabled=false;
  setToast($('eeToast'),'');
