@@ -48,6 +48,9 @@
       { key: 'sound', type: 'choice', title: 'Звук нажатий', default: 'soft',
         options: [['off', 'Выкл'], ['soft', 'Тихо', 'Нежный новогодний «дзынь» при нажатии'], ['normal', 'Громче']],
         foot: 'Если на телефоне включён беззвучный режим, звука может не быть.' },
+      { key: 'drifts', type: 'switch', title: 'Сугробы', label: 'Снег копится на карточках',
+        desc: 'Пока экран не трогаешь, на карточках вырастают сугробики; при листании снег скатывается',
+        foot: 'Работает, когда снег не выключен: чем гуще снег, тем быстрее растут сугробы.', default: true },
       { key: 'decor', type: 'switch', title: 'Украшения на карточках', label: 'Снежинки и веточки',
         desc: 'Едва заметные, в углах карточек', default: true }
     ],
@@ -67,6 +70,12 @@
           warm: ['#ffd88a', '#ffc470', '#ffe9b8', '#ffb9a0'],          // тёплый жёлтый, янтарь, светлый, чуть розоватый
           multi: ['#ff8f8f', '#ffd36e', '#8fe0a8', '#8cc0ff', '#c9a4ff', '#ff9fcf']   // мягкие красный, жёлтый, зелёный, голубой, сиреневый, розовый
         }
+      },
+      drifts: {
+        engine: 'drift', setting: 'drifts',
+        targets: ['#screen-home .yd-card', '#screen-home .metric:not(.yd-face)'],
+        rate: { low: .6, mid: 1, high: 1.8 },        // скорость накопления в зависимости от густоты снега
+        growSeconds: 22, meltSeconds: .7, idleMs: 1500, maxHeight: 14
       },
       tap: {
         engine: 'chime', setting: 'sound',
