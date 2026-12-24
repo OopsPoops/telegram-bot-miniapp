@@ -7,6 +7,9 @@
 /* ---------- падающие частицы: позади всего содержимого, поверх фона-ауры ---------- */
 #holParticles{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 
+/* ---------- сугробы на карточках: поверх страницы, но под нижним меню и окнами ---------- */
+#holDrift{position:fixed;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
+
 /* ---------- карточка-хозяин ---------- */
 .hol-host{position:relative;isolation:isolate}
 
