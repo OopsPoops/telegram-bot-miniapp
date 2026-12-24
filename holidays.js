@@ -9,7 +9,8 @@
      cssVars {light:{…}, dark:{…}}  — цвета праздника (CSS-переменные);
      settings [...]                  — какие настройки есть у праздника (из них строится страница в «Оформлении»);
      effects  {имя:{engine, …}}      — какие эффекты включать: движки 'particles' (падающие частицы), 'garland'
-                                       (гирлянды на верхней границе карточек), 'decor' (мелкие детали в углах), 'chime' (звук при нажатии).
+                                       (гирлянды на верхней границе карточек), 'decor' (мелкие детали в углах), 'chime' (звук при нажатии),
+                                       'drift' (снег копится сугробами на верхней границе карточек, пока экран не трогают).
 
    Настройки ОБЩИЕ для всех пользователей бота (как порядок графиков): хранятся на сервере (действия holiday_settings /
    holiday_settings_set), а в localStorage 'sema-holidays' лежит только копия, чтобы оформление показывалось сразу при открытии.
@@ -382,7 +383,166 @@
     };
   }
 
-  var ENGINES = { particles: particlesEngine, garland: garlandEngine, decor: decorEngine, chime: chimeEngine };
+  /* ============================================================
+     ДВИЖОК 5: сугробы на верхней границе карточек
+     Пока экран не трогают, на карточках понемногу копится снег (разные холмики растут в разное время).
+     Стоит начать листать — снег скатывается: холмики быстро тают, а несколько комочков падают вниз.
+     Рисуется одним canvas поверх страницы (под нижним меню и окнами); цикл кадров работает, только пока что-то меняется.
+     ============================================================ */
+  function driftEngine(h, cfg, value, s) {
+    if (reduceMotion) return null;
+    var snow = s && s.snow;
+    var rate = (cfg.rate || { low: .6, mid: 1, high: 1.8 })[snow];
+    if (!rate) return null;                        // нет снега — нечему копиться
+    var canvas = document.createElement('canvas');
+    canvas.id = 'holDrift'; canvas.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(canvas);
+    var ctx = canvas.getContext('2d');
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), W = 0, H = 0;
+    var GROW = (cfg.growSeconds || 22) / rate;     // за сколько секунд сугроб вырастает целиком
+    var MELT = cfg.meltSeconds || .7;              // за сколько секунд скатывается
+    var IDLE = cfg.idleMs || 1500;                 // сколько ждать после последнего движения
+    var MAXH = cfg.maxHeight || 9;                 // высота самого большого холмика, px
+    var cards = new Map();                         // элемент → { level, bumps }
+    var chunks = [], raf = 0, last = 0, lastMove = 0, moving = false, stopped = false;
+
+    function newBumps(width) {
+      var n = clamp(Math.round(width / 70), 3, 6), out = [];
+      for (var i = 0; i < n; i++) out.push({
+        c: .06 + Math.random() * .88, w: 30 + Math.random() * 52, a: .5 + Math.random() * .5,
+        d: Math.random() * .55                      // с какого момента роста холмик начинает расти
+      });
+      return out;
+    }
+    function bump(u) { u = Math.abs(u); if (u >= 1) return 0; var k = 1 - u * u; return k * k; }
+    function heightAt(rec, x, width) {
+      var lvl = rec.level, v = 0;
+      for (var i = 0; i < rec.bumps.length; i++) {
+        var b = rec.bumps[i], g = clamp((lvl - b.d) / (1 - b.d), 0, 1);
+        if (g > 0) v = Math.max(v, b.a * g * bump((x - b.c * width) / b.w));
+      }
+      var edge = clamp(Math.min(x - 18, width - 18 - x) / 22, 0, 1);   // у закруглённых углов снег не лежит
+      return Math.max(v * MAXH, 1.4 * Math.min(1, lvl * 3)) * edge;   // и холмики, и тонкий слой плавно сходят на нет у углов
+    }
+    function visibleHosts() {
+      var screen = $(cfg.watch || 'screen-home');
+      if (!screen || !screen.classList.contains('active')) return [];
+      var out = [];
+      document.querySelectorAll((cfg.targets || []).join(',')).forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        if (r.width < 200 || r.height < 40) return;
+        if (r.left < -8 || r.right > W + 8) return;       // карточка в соседней странице карусели
+        if (r.top < -2 || r.top > H - 60) return;         // верхний край должен быть на экране
+        var hit = document.elementFromPoint(Math.min(W - 1, Math.max(0, r.left + r.width / 2)), r.top + 6);
+        if (!hit || !el.contains(hit)) return;            // карточка спрятана или закрыта другой
+        out.push({ el: el, r: r });
+      });
+      return out;
+    }
+    function resize() {
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function wake() { if (!raf && !stopped) { last = 0; raf = requestAnimationFrame(frame); } }
+    function onMove() {
+      lastMove = performance.now();
+      if (!moving) {
+        moving = true;                               // началось листание: снег сползает, часть падает комочками
+        cards.forEach(function (rec, el) {
+          if (rec.level < .12 || !el.isConnected) return;
+          var r = el.getBoundingClientRect();
+          if (r.width < 100) return;
+          var n = Math.round(rec.level * 7);
+          for (var i = 0; i < n; i++) {
+            var b = rec.bumps[Math.floor(Math.random() * rec.bumps.length)], x = r.left + b.c * r.width + (Math.random() - .5) * b.w;
+            chunks.push({ x: x, y: r.top - heightAt(rec, b.c * r.width, r.width) * .6, vx: (Math.random() - .5) * 38, vy: 10 + Math.random() * 40,
+              r: 1.1 + Math.random() * 1.7, life: 0, max: .7 + Math.random() * .5 });
+          }
+        });
+      }
+      wake();
+    }
+    function palette() {
+      var dark = isDark();
+      return { fill: dark ? 'rgba(238,244,255,.95)' : 'rgba(255,255,255,.99)', low: dark ? 'rgba(196,210,240,.95)' : 'rgba(205,218,247,1)', stroke: dark ? null : 'rgba(112,136,200,.55)', shade: dark ? null : 'rgba(96,118,180,.22)' };
+    }
+    function frame(now) {
+      raf = 0;
+      if (stopped) return;
+      if (document.hidden) return;
+      if (!last) last = now;
+      var dt = Math.min((now - last) / 1000, .1); last = now;
+      if (moving && now - lastMove > IDLE) moving = false;
+
+      var hosts = visibleHosts(), seen = new Set(), busy = moving || chunks.length > 0;
+      ctx.clearRect(0, 0, W, H);
+      var pal = palette();
+      hosts.forEach(function (it) {
+        var rec = cards.get(it.el);
+        if (!rec) { rec = { level: 0, bumps: newBumps(it.r.width) }; cards.set(it.el, rec); }
+        seen.add(it.el);
+        var before = rec.level;
+        if (moving) rec.level = Math.max(0, rec.level - dt / MELT);
+        else rec.level = Math.min(1, rec.level + dt / GROW);
+        if (before > 0 && rec.level === 0) rec.bumps = newBumps(it.r.width);   // в следующий раз сугробы лягут иначе
+        if (rec.level < 1 && !moving) busy = true;
+        if (rec.level > 0 && rec.level < 1 && moving) busy = true;
+        if (rec.level <= 0) return;
+        // контур: по верхней границе карточки, холмики вверх
+        var x0 = it.r.left, w = it.r.width, y0 = it.r.top + 1.5, step = 3, pts = [];
+        for (var x = 18; x <= w - 18; x += step) pts.push([x0 + x, y0 - heightAt(rec, x, w)]);
+        pts.push([x0 + w - 18, y0 - heightAt(rec, w - 18, w)]);
+        ctx.beginPath(); ctx.moveTo(x0 + 18, y0 + 1);
+        pts.forEach(function (p) { ctx.lineTo(p[0], p[1]); });
+        ctx.lineTo(x0 + w - 18, y0 + 1); ctx.closePath();
+        var grad = ctx.createLinearGradient(0, y0 - MAXH, 0, y0 + 1);     // сверху белый, к основанию чуть голубее — сугроб читается объёмом
+        grad.addColorStop(0, pal.fill); grad.addColorStop(1, pal.low);
+        if (pal.shade) { ctx.save(); ctx.shadowColor = pal.shade; ctx.shadowBlur = 3; ctx.shadowOffsetY = -1; ctx.fillStyle = grad; ctx.fill(); ctx.restore(); }
+        else { ctx.fillStyle = grad; ctx.fill(); }
+        if (pal.stroke) {                              // обводка только по верху сугроба, без нижней линии
+          ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+          pts.forEach(function (p) { ctx.lineTo(p[0], p[1]); });
+          ctx.lineWidth = .8; ctx.strokeStyle = pal.stroke; ctx.stroke();
+        }
+      });
+      cards.forEach(function (rec, el) { if (!seen.has(el) && !el.isConnected) cards.delete(el); });
+
+      // скатившиеся комочки
+      for (var i = chunks.length - 1; i >= 0; i--) {
+        var c = chunks[i];
+        c.life += dt; c.vy += 520 * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+        if (c.life >= c.max) { chunks.splice(i, 1); continue; }
+        ctx.globalAlpha = 1 - c.life / c.max;
+        ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 6.2832);
+        ctx.fillStyle = isDark() ? pal.fill : pal.low; ctx.fill();   // мягкие комочки без обводки — не похожи на пузырьки
+        ctx.globalAlpha = 1;
+      }
+      if (busy || chunks.length) raf = requestAnimationFrame(frame);   // всё улеглось — цикл останавливается
+    }
+
+    var onVis = function () { if (!document.hidden) wake(); };
+    var onTouch = function () { onMove(); };
+    resize();
+    window.addEventListener('resize', resize);
+    window.addEventListener('scroll', onTouch, { capture: true, passive: true });
+    window.addEventListener('touchmove', onTouch, { passive: true });
+    window.addEventListener('wheel', onTouch, { passive: true });
+    document.addEventListener('visibilitychange', onVis);
+    lastMove = performance.now() - IDLE + 600;     // после включения сугробы начинают расти почти сразу
+    wake();
+    return function stop() {
+      stopped = true; cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('scroll', onTouch, true);
+      window.removeEventListener('touchmove', onTouch);
+      window.removeEventListener('wheel', onTouch);
+      document.removeEventListener('visibilitychange', onVis);
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    };
+  }
+
+  var ENGINES = { particles: particlesEngine, garland: garlandEngine, decor: decorEngine, chime: chimeEngine, drift: driftEngine };
 
   /* ---------- применение: что сейчас должно работать ---------- */
   function varsStyle(h) {
