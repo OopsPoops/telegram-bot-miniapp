@@ -75,7 +75,7 @@
         engine: 'drift', setting: 'drifts',
         targets: ['#screen-home .yd-card', '#screen-home .metric:not(.yd-face)'],
         rate: { low: .6, mid: 1, high: 1.8 },        // скорость накопления в зависимости от густоты снега
-        growSeconds: 22, meltSeconds: .7, idleMs: 1500, maxHeight: 14
+        growSeconds: 22, meltSeconds: .7, idleMs: 1500, maxHeight: 17
       },
       tap: {
         engine: 'chime', setting: 'sound',
