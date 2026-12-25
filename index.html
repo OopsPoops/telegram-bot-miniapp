@@ -2528,13 +2528,25 @@ function refreshSettingsLazy(){
  settingsFetchedAt=Date.now();
  loadReportSettings();loadFoodSettings();
 }
+const settingsScroll={}; // где в настройках остановились: страница → положение прокрутки (чтобы вернуться на то же место)
 function switchTab(name){
+ const leaving=document.querySelector('.screen.active');
+ if(leaving&&leaving.id==='screen-settings'){
+  const page=document.querySelector('#screen-settings .st-page.active');
+  if(page){
+   settingsScroll[page.dataset.p]=window.scrollY;
+   /* второй тап по значку «Настройки», пока открыта вложенная страница, — в главное меню настроек */
+   if(name==='settings'&&page.dataset.p!=='root'&&typeof window.stOpen==='function'){hideKeyboard();window.stOpen('root');return;}
+  }
+ }
  hideKeyboard();
  document.body.classList.remove('app-intro'); // каскад появления — только при запуске, не при каждом переключении
  document.querySelectorAll('.nav-button').forEach(button=>button.classList.toggle('active',button.dataset.screen===name));
  moveNavPill(); // меряем, пока показан старый экран: так не форсируем лишний layout нового
  document.querySelectorAll('.screen').forEach(screen=>screen.classList.toggle('active',screen.id==='screen-'+name));
- window.scrollTo(0,0); // мгновенно: плавная прокрутка во время смены экрана и давала «подвисание»
+ /* мгновенно: плавная прокрутка во время смены экрана и давала «подвисание» */
+ if(name==='settings'){const page=document.querySelector('#screen-settings .st-page.active');window.scrollTo(0,(page&&settingsScroll[page.dataset.p])||0);} /* в настройки возвращаемся на то же место */
+ else window.scrollTo(0,0);
  selectionHaptic();
  if(name==='graphs')loadAnalytics(false); /* если после прошлой загрузки записали сахар/инсулин, данные перечитаются */
  if(name==='night'&&typeof window.nightTabOpen==='function')window.nightTabOpen();
@@ -7278,6 +7290,7 @@ window.stRefresh=function(){
 };
 window.stOpen=function(name){
   document.querySelectorAll('#screen-settings .st-page').forEach(p=>{p.style.animation='';p.classList.toggle('active',p.dataset.p===name);});
+  settingsScroll[name]=0;
   window.scrollTo(0,0);
   if(typeof selectionHaptic==='function')selectionHaptic();
   if(typeof window.dgSettingsReset==='function')window.dgSettingsReset(name);
