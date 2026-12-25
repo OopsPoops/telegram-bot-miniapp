@@ -402,27 +402,41 @@
     var GROW = (cfg.growSeconds || 22) / rate;     // за сколько секунд сугроб вырастает целиком
     var MELT = cfg.meltSeconds || .7;              // за сколько секунд скатывается
     var IDLE = cfg.idleMs || 1500;                 // сколько ждать после последнего движения
-    var MAXH = cfg.maxHeight || 9;                 // высота самого большого холмика, px
+    var MAXH = cfg.maxHeight || 16;                 // высота самого большого холмика, px
     var cards = new Map();                         // элемент → { level, bumps }
     var chunks = [], raf = 0, last = 0, lastMove = 0, moving = false, stopped = false;
 
+    // Сугроб — несколько круглых «куполов» разной ширины и высоты, наложенных друг на друга; растут и расползаются понемногу.
     function newBumps(width) {
-      var n = clamp(Math.round(width / 70), 3, 6), out = [];
+      var n = clamp(Math.round(width / 58), 4, 7), out = [];
       for (var i = 0; i < n; i++) out.push({
-        c: .06 + Math.random() * .88, w: 30 + Math.random() * 52, a: .5 + Math.random() * .5,
-        d: Math.random() * .55                      // с какого момента роста холмик начинает расти
+        c: .09 + Math.random() * .82,                 // положение по ширине карточки
+        w: 26 + Math.random() * 50,                   // полуширина купола при полном росте
+        a: .32 + Math.random() * .68,                 // высота относительно самой большой
+        d: Math.random() * .6                         // с какого момента роста купол начинает расти
       });
       return out;
     }
-    function bump(u) { u = Math.abs(u); if (u >= 1) return 0; var k = 1 - u * u; return k * k; }
-    function heightAt(rec, x, width) {
-      var lvl = rec.level, v = 0;
+    function domesOf(rec, width) {
+      var out = [];
       for (var i = 0; i < rec.bumps.length; i++) {
-        var b = rec.bumps[i], g = clamp((lvl - b.d) / (1 - b.d), 0, 1);
-        if (g > 0) v = Math.max(v, b.a * g * bump((x - b.c * width) / b.w));
+        var b = rec.bumps[i], g = clamp((rec.level - b.d) / (1 - b.d), 0, 1);
+        if (g <= 0) continue;
+        var ease = 1 - Math.pow(1 - g, 3);            // быстро набирает форму, потом оседает
+        var cx = b.c * width, ww = b.w * (.35 + .65 * ease);
+        ww = Math.min(ww, cx - 20, width - 20 - cx);  // у закруглённых углов снег не лежит
+        if (ww < 3) continue;
+        out.push({ cx: cx, ww: ww, hh: Math.max(1.5, b.a * ease * MAXH) });
       }
-      var edge = clamp(Math.min(x - 18, width - 18 - x) / 22, 0, 1);   // у закруглённых углов снег не лежит
-      return Math.max(v * MAXH, 1.4 * Math.min(1, lvl * 3)) * edge;   // и холмики, и тонкий слой плавно сходят на нет у углов
+      return out;
+    }
+    function heightAt(rec, x, width) {              // высота снега в точке x (для комочков, которые срываются вниз)
+      var v = 0, d = domesOf(rec, width);
+      for (var i = 0; i < d.length; i++) {
+        var u = (x - d[i].cx) / d[i].ww;
+        if (Math.abs(u) < 1) v = Math.max(v, d[i].hh * Math.sqrt(1 - u * u));
+      }
+      return v;
     }
     function visibleHosts() {
       var screen = $(cfg.watch || 'screen-home');
@@ -465,7 +479,41 @@
     }
     function palette() {
       var dark = isDark();
-      return { fill: dark ? 'rgba(238,244,255,.95)' : 'rgba(255,255,255,.99)', low: dark ? 'rgba(196,210,240,.95)' : 'rgba(205,218,247,1)', stroke: dark ? null : 'rgba(112,136,200,.55)', shade: dark ? null : 'rgba(96,118,180,.22)' };
+      return dark
+        ? { top: '#ffffff', low: 'rgba(206,219,246,1)', shadow: 'rgba(210,226,255,.32)', blur: 7 }
+        : { top: '#ffffff', low: 'rgba(228,235,251,1)', shadow: 'rgba(86,108,170,.34)', blur: 6 };
+    }
+    function drawSnow(rec, r, pal) {
+      var x0 = r.left, w = r.width, y0 = r.top + 2, domes = domesOf(rec, w);
+      if (!domes.length && rec.level < .05) return;
+      var base = 2.6 * Math.min(1, rec.level * 3.5);               // тонкий ровный слой вдоль всего края
+      var grad = ctx.createLinearGradient(0, y0 - MAXH, 0, y0 + 2);
+      grad.addColorStop(0, pal.top); grad.addColorStop(.55, pal.top); grad.addColorStop(1, pal.low);
+      ctx.save();
+      ctx.shadowColor = pal.shadow; ctx.shadowBlur = pal.blur; ctx.shadowOffsetY = 0;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      domes.forEach(function (d) {                                 // купола одного направления сливаются в один сугроб
+        ctx.moveTo(x0 + d.cx - d.ww, y0);
+        ctx.ellipse(x0 + d.cx, y0, d.ww, d.hh, 0, Math.PI, 2 * Math.PI);
+        ctx.closePath();
+      });
+      if (base > .3) {                                             // тонкий слой со скруглёнными краями
+        var bx = x0 + 24, bw = w - 48, br = base;
+        ctx.moveTo(bx, y0);
+        ctx.ellipse(bx + br, y0, br, base, 0, Math.PI, 1.5 * Math.PI);
+        ctx.lineTo(bx + bw - br, y0 - base);
+        ctx.ellipse(bx + bw - br, y0, br, base, 0, 1.5 * Math.PI, 2 * Math.PI);
+        ctx.lineTo(bx, y0); ctx.closePath();
+      }
+      ctx.fill();
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = .9; ctx.fillStyle = '#ffffff'; // белые блики на макушках самых высоких куполов
+      domes.forEach(function (d) {
+        if (d.hh < 5) return;
+        ctx.beginPath(); ctx.ellipse(x0 + d.cx - d.ww * .18, y0 - d.hh * .62, d.ww * .38, d.hh * .2, -.15, 0, 2 * Math.PI); ctx.fill();
+      });
+      ctx.restore();
     }
     function frame(now) {
       raf = 0;
@@ -489,22 +537,7 @@
         if (rec.level < 1 && !moving) busy = true;
         if (rec.level > 0 && rec.level < 1 && moving) busy = true;
         if (rec.level <= 0) return;
-        // контур: по верхней границе карточки, холмики вверх
-        var x0 = it.r.left, w = it.r.width, y0 = it.r.top + 1.5, step = 3, pts = [];
-        for (var x = 18; x <= w - 18; x += step) pts.push([x0 + x, y0 - heightAt(rec, x, w)]);
-        pts.push([x0 + w - 18, y0 - heightAt(rec, w - 18, w)]);
-        ctx.beginPath(); ctx.moveTo(x0 + 18, y0 + 1);
-        pts.forEach(function (p) { ctx.lineTo(p[0], p[1]); });
-        ctx.lineTo(x0 + w - 18, y0 + 1); ctx.closePath();
-        var grad = ctx.createLinearGradient(0, y0 - MAXH, 0, y0 + 1);     // сверху белый, к основанию чуть голубее — сугроб читается объёмом
-        grad.addColorStop(0, pal.fill); grad.addColorStop(1, pal.low);
-        if (pal.shade) { ctx.save(); ctx.shadowColor = pal.shade; ctx.shadowBlur = 3; ctx.shadowOffsetY = -1; ctx.fillStyle = grad; ctx.fill(); ctx.restore(); }
-        else { ctx.fillStyle = grad; ctx.fill(); }
-        if (pal.stroke) {                              // обводка только по верху сугроба, без нижней линии
-          ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-          pts.forEach(function (p) { ctx.lineTo(p[0], p[1]); });
-          ctx.lineWidth = .8; ctx.strokeStyle = pal.stroke; ctx.stroke();
-        }
+        drawSnow(rec, it.r, pal);
       });
       cards.forEach(function (rec, el) { if (!seen.has(el) && !el.isConnected) cards.delete(el); });
 
@@ -515,7 +548,7 @@
         if (c.life >= c.max) { chunks.splice(i, 1); continue; }
         ctx.globalAlpha = 1 - c.life / c.max;
         ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 6.2832);
-        ctx.fillStyle = isDark() ? pal.fill : pal.low; ctx.fill();   // мягкие комочки без обводки — не похожи на пузырьки
+        ctx.fillStyle = pal.top; ctx.shadowColor = pal.shadow; ctx.shadowBlur = 3; ctx.fill(); ctx.shadowBlur = 0;   // мягкие белые комочки
         ctx.globalAlpha = 1;
       }
       if (busy || chunks.length) raf = requestAnimationFrame(frame);   // всё улеглось — цикл останавливается
