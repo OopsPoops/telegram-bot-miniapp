@@ -1240,6 +1240,34 @@ button.st-ico:active{transform:scale(.88)}
 .ee-note .cm-text{min-height:64px}
 .dp-c[data-ek]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation;transition:background .15s}
 .dp-c[data-ek]{position:relative}
+
+/* шприц-ручки */
+.pen-line{display:inline-flex;align-items:center;gap:4px;margin-top:5px;padding:2px 9px;border:0;border-radius:99px;font:inherit;font-size:11.5px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;background:rgba(125,135,170,.15);color:var(--muted);transition:transform .15s}
+.pen-line:active{transform:scale(.96)}
+.pen-line[hidden]{display:none}
+.pen-line.ok{background:rgba(35,146,90,.14);color:var(--sg-ok)}
+.pen-line.warn{background:rgba(245,166,35,.18);color:var(--sg-hi)}
+.pen-line.crit{background:rgba(226,72,77,.16);color:var(--sg-lo)}
+.pen-top{z-index:50}
+.pen-seg{display:flex;gap:4px;margin:14px 0 4px;padding:3px;border-radius:99px;background:rgba(125,135,170,.14)}
+.pen-seg button{flex:1;height:34px;border:0;border-radius:99px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:750;cursor:pointer}
+.pen-seg button.active{background:var(--card,#fff);color:var(--text,#1f2447);box-shadow:0 1px 5px rgba(60,70,120,.18)}
+.pen-big{margin:14px 0 8px;font-size:15px;font-weight:700;color:var(--muted)}
+.pen-big b{font-size:34px;font-weight:800;color:var(--text,#1f2447);font-variant-numeric:tabular-nums;margin-right:2px}
+.pen-bar{height:10px;border-radius:99px;background:rgba(125,135,170,.18);overflow:hidden}
+.pen-bar i{display:block;height:100%;border-radius:99px;background:var(--sg-ok);transition:width .4s}
+.pen-bar.warn i{background:var(--sg-hi)}.pen-bar.crit i{background:var(--sg-lo)}
+.pen-warn{margin-top:12px;padding:9px 12px;border-radius:12px;font-size:13px;font-weight:700;line-height:1.35}
+.pen-warn.warn{background:rgba(245,166,35,.16);color:var(--sg-hi)}
+.pen-warn.crit{background:rgba(226,72,77,.14);color:var(--sg-lo)}
+.pen-rows{margin:12px 0 4px;display:grid;gap:7px}
+.pen-rows div{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;font-weight:650;color:var(--muted)}
+.pen-rows b{color:var(--text,#1f2447);font-weight:750;text-align:right}
+.pen-hist{margin-top:10px;font-size:12px;font-weight:600;color:var(--muted);line-height:1.5}
+.pen-note{margin:14px 0 8px;font-size:14px;font-weight:600;line-height:1.4;color:var(--muted)}
+.pen-field{width:140px;margin:6px auto 14px}
+.pen-sheet .food-actions{margin-top:14px}
+.pen-foot{margin-top:10px;text-align:center;font-size:11px;font-weight:600;color:var(--muted);opacity:.75}
 .dp-c.pressing{isolation:isolate}
 .dp-c.pressing::before{content:"";position:absolute;z-index:-1;top:-8px;bottom:-8px;left:-4px;right:-6px;border-radius:11px;background:rgba(125,135,170,.2)}
 .dp-c+.dp-c.pressing::before{left:-6px;right:-4px}
@@ -1690,6 +1718,7 @@ button.st-ico:active{transform:scale(.88)}
 <div class="metric-copy">
 <div class="metric-name">Инсулин</div>
 <div class="metric-latest" id="insulinLatest">Последнее: <span class="metric-skeleton"></span></div>
+<button class="pen-line" id="penLineShort" type="button" data-pen-kind="short" hidden></button>
 </div>
 <div class="metric-loading" id="insulinTotal" role="status" aria-label="Загрузка суммы инсулина">
 <div class="metric-skeleton"></div>
@@ -1796,6 +1825,7 @@ button.st-ico:active{transform:scale(.88)}
 <div class="metric-copy">
 <div class="metric-name">Ночной</div>
 <div class="metric-latest" id="nightYesterday">Вчера: <span class="metric-skeleton"></span></div>
+<button class="pen-line" id="penLineNight" type="button" data-pen-kind="night" hidden></button>
 </div>
 <div class="night-sky" aria-hidden="true"></div>
 <div class="metric-loading" id="nightFact" role="status" aria-live="polite" aria-label="Загрузка ночного значения">
@@ -2304,6 +2334,19 @@ button.st-ico:active{transform:scale(.88)}
 <label class="ee-f ee-note"><span id="eeNoteLabel">Комментарий</span><textarea class="cm-text" id="eeNote" rows="2" maxlength="200" enterkeyhint="done" autocomplete="off"></textarea></label>
 <div class="food-actions"><button class="food-skip" id="eeCancel" type="button">Отмена</button><button class="food-save" id="eeSave" type="button">Сохранить</button></div>
 <div class="toast" id="eeToast"></div>
+</section>
+</div>
+
+<!-- === ШПРИЦ-РУЧКИ: остаток, расход, новая ручка === -->
+<div class="food-backdrop pen-top" id="penBackdrop">
+<section class="food-sheet pen-sheet" role="dialog" aria-modal="true" aria-labelledby="penTitle">
+<div class="food-top"><div class="food-ico" id="penIco">💉</div><div><div class="food-title" id="penTitle">Шприц-ручка</div><div class="food-sub" id="penSub">Остаток и прогноз</div></div></div>
+<div class="pen-seg" role="tablist" aria-label="Тип инсулина">
+<button type="button" role="tab" data-pen-kind="short" class="active">Короткий</button>
+<button type="button" role="tab" data-pen-kind="night">Ночной</button>
+</div>
+<div id="penBody"></div>
+<div class="toast" id="penToast"></div>
 </section>
 </div>
 
@@ -3957,6 +4000,7 @@ async function refreshHomeAfterChange(type){
  invalidateHistoryWindow();
  lastHomeJson=null;
  const ok=await loadHomeCards(false);
+ if(type==='insulin'||type==='fact'){if(typeof window.penRefresh==='function')window.penRefresh(true);}
  if(!ok){
   if(type==='sugar')showMetricError(sugarEl);
   if(type==='insulin'){showMetricError(insulinEl);showMetricError(document.getElementById('nightFact'),true);}
@@ -10035,6 +10079,132 @@ window.refreshDigest=function(){
   if(editing&&!e.target.closest('.quick-grid')&&!e.target.closest('.qa-done'))exit();
  },true);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)exit();else load();});   /* вернулись в приложение: подтягиваем порядок, который мог поменять другой пользователь */
+})();
+</script>
+<script>
+/* ===== Шприц-ручки: остаток в текущей ручке, прогноз, «Новая ручка» (расчёт на стороне бота, pens.py) ===== */
+(function(){
+ const $=id=>document.getElementById(id);
+ const KIND={short:{ico:'💉',title:'Короткий инсулин',line:'💉'},night:{ico:'🌙',title:'Ночной инсулин',line:'🌙'}};
+ const PEN={data:null,at:0,loading:false,kind:'short',mode:'view',busy:false};
+ const num=v=>String(v).replace('.',',');
+ function lineFor(kind){
+  const info=PEN.data&&PEN.data[kind];
+  if(!info||!info.configured)return {cls:'',text:KIND[kind].line+' учёт ручки'};
+  const days=info.days_left!=null?' · '+(info.days_left<1?'<1 дн.':Math.round(info.days_left)+' дн.'):'';
+  return {cls:info.level||'ok',text:KIND[kind].line+' №'+info.number+' · ~'+Math.max(0,info.remaining)+' ед.'+days};
+ }
+ function renderLines(){
+  [['short','penLineShort'],['night','penLineNight']].forEach(([kind,id])=>{
+   const el=$(id);
+   if(!el)return;
+   if(!PEN.data){el.hidden=true;return;}
+   const l=lineFor(kind);
+   el.hidden=false;el.className='pen-line'+(l.cls?' '+l.cls:'');el.textContent=l.text;
+   el.title=kind==='short'?'Шприц-ручка с коротким инсулином':'Шприц-ручка с ночным инсулином';
+  });
+ }
+ function body(){
+  const kind=PEN.kind,info=PEN.data&&PEN.data[kind];
+  if(!info)return '<div class="pen-note">Не удалось загрузить данные о ручках.</div>';
+  if(!info.configured){
+   return '<div class="pen-note">Учёт ещё не начат. Сколько единиц осталось в ручке, которая сейчас в работе? Дальше расход считается сам по записанным дозам (+'+PEN.data.priming+' ед. «выпуск» на каждый укол).</div>'
+    +'<label class="ee-f pen-field"><span>Осталось, ед.</span><input id="penRemain" type="text" inputmode="numeric" autocomplete="off" value="'+PEN.data.capacity+'"></label>'
+    +'<div class="food-actions"><button class="food-save" type="button" data-pen-act="start">Начать учёт</button></div>';
+  }
+  const pct=Math.max(0,Math.min(100,Math.round(info.remaining/info.capacity*100)));
+  let out='<div class="pen-big"><b>~'+Math.max(0,info.remaining)+'</b> ед. осталось из '+info.capacity+'</div>'
+   +'<div class="pen-bar '+(info.level==='ok'?'':info.level)+'"><i style="width:'+pct+'%"></i></div>';
+  if(info.level!=='ok'&&info.text)out+='<div class="pen-warn '+info.level+'">'+escapeHtml(info.text.charAt(0).toUpperCase()+info.text.slice(1))+'.</div>';
+  out+='<div class="pen-rows">'
+   +'<div><span>Ручка</span><b>№'+info.number+' · открыта '+info.opened+'</b></div>'
+   +'<div><span>Открыта</span><b>'+info.open_days+' дн. из '+info.open_limit+'</b></div>'
+   +'<div><span>Уколов из неё</span><b>'+info.count+'</b></div>'
+   +(info.avg_daily!=null?'<div><span>Расход в сутки</span><b>~'+num(info.avg_daily)+' ед.</b></div>':'')
+   +(info.until?'<div><span>Хватит примерно до</span><b>'+info.until+(info.days_left!=null?' · ≈'+Math.max(0,Math.round(info.days_left))+' дн.':'')+'</b></div>':'')
+   +'</div>';
+  if(PEN.mode==='adjust'){
+   out+='<label class="ee-f pen-field"><span>Сейчас на шкале, ед.</span><input id="penRemain" type="text" inputmode="numeric" autocomplete="off" value="'+Math.max(0,info.remaining)+'"></label>'
+    +'<div class="food-actions"><button class="food-skip" type="button" data-pen-act="cancel">Отмена</button><button class="food-save" type="button" data-pen-act="adjust">Сохранить</button></div>';
+  }else if(PEN.mode==='new'){
+   out+='<div class="pen-note" style="text-align:center">Ручка №'+info.number+' будет закрыта, откроется новая на '+PEN.data.capacity+' ед.</div>'
+    +'<div class="food-actions"><button class="food-skip" type="button" data-pen-act="cancel">Отмена</button><button class="food-save" type="button" data-pen-act="new">Открыть новую</button></div>';
+  }else{
+   out+='<div class="food-actions"><button class="food-skip" type="button" data-pen-act="mode-adjust">Поправить остаток</button><button class="food-save" type="button" data-pen-act="mode-new">Новая ручка</button></div>';
+  }
+  if(info.history&&info.history.length){
+   out+='<div class="pen-hist">Прошлые: '+info.history.map(h=>'№'+h.number+' — '+h.days+' дн., ушло ~'+h.used+' ед.').join(' · ')+'</div>';
+  }
+  out+='<div class="pen-foot">К каждой дозе добавлено '+PEN.data.priming+' ед. «выпуска». Расчёт примерный — главнее шкала на ручке.</div>';
+  return out;
+ }
+ function renderSheet(){
+  const kind=PEN.kind;
+  $('penIco').textContent=KIND[kind].ico;
+  $('penTitle').textContent=KIND[kind].title;
+  document.querySelectorAll('#penBackdrop .pen-seg button').forEach(b=>{b.classList.toggle('active',b.dataset.penKind===kind);b.setAttribute('aria-selected',String(b.dataset.penKind===kind));});
+  $('penBody').innerHTML=body();
+ }
+ async function refresh(force){
+  if(PEN.loading)return;
+  if(!force&&PEN.data&&Date.now()-PEN.at<25000)return;
+  PEN.loading=true;
+  try{
+   PEN.data=await api('pens_status');PEN.at=Date.now();
+   renderLines();
+   if($('penBackdrop').classList.contains('visible')&&!PEN.busy)renderSheet();
+  }catch(error){
+   console.error('Ручки:',error);
+   if(typeof handleAccessError==='function')handleAccessError(error);
+  }finally{PEN.loading=false;}
+ }
+ function open(kind){
+  PEN.kind=kind;PEN.mode='view';setToast($('penToast'),'');
+  renderSheet();
+  $('penBackdrop').classList.add('visible');
+  refresh(true);
+ }
+ function close(){if(PEN.busy)return;$('penBackdrop').classList.remove('visible');}
+ async function act(name){
+  const toast=$('penToast');
+  if(name==='mode-adjust'||name==='mode-new'||name==='cancel'){PEN.mode=name==='mode-adjust'?'adjust':name==='mode-new'?'new':'view';setToast(toast,'');renderSheet();return;}
+  if(PEN.busy)return;
+  const kind=PEN.kind;
+  const field=$('penRemain'),raw=field?field.value.trim().replace(',','.'):'';
+  let action,payload={kind};
+  if(name==='start'||name==='adjust'){
+   const v=Number(raw);
+   if(!raw||!isFinite(v)||v<0||v>600){setToast(toast,'Укажи остаток числом от 0 до 600','error');return;}
+   payload.remaining=v;action=name==='start'?'pen_new':'pen_adjust';
+  }else if(name==='new'){action='pen_new';}
+  else return;
+  PEN.busy=true;
+  document.querySelectorAll('#penBody button').forEach(b=>b.disabled=true);
+  try{
+   PEN.data=await api(action,payload);PEN.at=Date.now();PEN.mode='view';
+   renderLines();PEN.busy=false;renderSheet();
+   setToast(toast,name==='new'?'Новая ручка открыта':'Сохранено','ok');
+   if(typeof uiHaptic==='function')uiHaptic('success');
+  }catch(error){
+   PEN.busy=false;
+   document.querySelectorAll('#penBody button').forEach(b=>b.disabled=false);
+   setToast(toast,'Не удалось: '+error.message,'error');
+   if(typeof uiHaptic==='function')uiHaptic('error');
+  }
+ }
+ document.addEventListener('click',e=>{
+  const line=e.target.closest&&e.target.closest('.pen-line[data-pen-kind]');
+  if(line){open(line.dataset.penKind);return;}
+  if(e.target===$('penBackdrop')){close();return;}
+  const tab=e.target.closest&&e.target.closest('#penBackdrop .pen-seg button');
+  if(tab){PEN.kind=tab.dataset.penKind;PEN.mode='view';setToast($('penToast'),'');renderSheet();return;}
+  const btn=e.target.closest&&e.target.closest('#penBody [data-pen-act]');
+  if(btn)act(btn.dataset.penAct);
+ });
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+ window.penRefresh=refresh;
+ window.addEventListener('load',()=>setTimeout(()=>refresh(true),1500));
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false);});
 })();
 </script>
 <!-- праздничные оформления: движок и по файлу на каждый праздник -->
