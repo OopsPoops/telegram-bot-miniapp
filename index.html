@@ -1242,12 +1242,11 @@ button.st-ico:active{transform:scale(.88)}
 .dp-c[data-ek]{position:relative}
 
 /* шприц-ручки */
-.pen-line{display:inline-flex;align-items:center;gap:4px;margin-top:5px;padding:2px 9px;border:0;border-radius:99px;font:inherit;font-size:11.5px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;background:rgba(125,135,170,.15);color:var(--muted);transition:transform .15s}
-.pen-line:active{transform:scale(.96)}
+.pen-line{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button.pen-line{display:flex;align-items:center;padding:0;border:0;background:none;color:inherit;font-family:inherit;text-align:left}
+.pen-line:active{opacity:.6}
 .pen-line[hidden]{display:none}
-.pen-line.ok{background:rgba(35,146,90,.14);color:var(--sg-ok)}
-.pen-line.warn{background:rgba(245,166,35,.18);color:var(--sg-hi)}
-.pen-line.crit{background:rgba(226,72,77,.16);color:var(--sg-lo)}
+.pen-line.warn,.pen-line.crit{color:var(--sg-lo)}   /* ручка заканчивается — красным */
 .pen-top{z-index:50}
 .pen-seg{display:flex;gap:4px;margin:14px 0 4px;padding:3px;border-radius:99px;background:rgba(125,135,170,.14)}
 .pen-seg button{flex:1;height:34px;border:0;border-radius:99px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:750;cursor:pointer}
@@ -1718,7 +1717,7 @@ button.st-ico:active{transform:scale(.88)}
 <div class="metric-copy">
 <div class="metric-name">Инсулин</div>
 <div class="metric-latest" id="insulinLatest">Последнее: <span class="metric-skeleton"></span></div>
-<button class="pen-line" id="penLineShort" type="button" data-pen-kind="short" hidden></button>
+<button class="metric-latest pen-line" id="penLineShort" type="button" data-pen-kind="short" hidden></button>
 </div>
 <div class="metric-loading" id="insulinTotal" role="status" aria-label="Загрузка суммы инсулина">
 <div class="metric-skeleton"></div>
@@ -1825,7 +1824,7 @@ button.st-ico:active{transform:scale(.88)}
 <div class="metric-copy">
 <div class="metric-name">Ночной</div>
 <div class="metric-latest" id="nightYesterday">Вчера: <span class="metric-skeleton"></span></div>
-<button class="pen-line" id="penLineNight" type="button" data-pen-kind="night" hidden></button>
+<button class="metric-latest pen-line" id="penLineNight" type="button" data-pen-kind="night" hidden></button>
 </div>
 <div class="night-sky" aria-hidden="true"></div>
 <div class="metric-loading" id="nightFact" role="status" aria-live="polite" aria-label="Загрузка ночного значения">
@@ -10085,14 +10084,14 @@ window.refreshDigest=function(){
 /* ===== Шприц-ручки: остаток в текущей ручке, прогноз, «Новая ручка» (расчёт на стороне бота, pens.py) ===== */
 (function(){
  const $=id=>document.getElementById(id);
- const KIND={short:{ico:'💉',title:'Короткий инсулин',line:'💉'},night:{ico:'🌙',title:'Ночной инсулин',line:'🌙'}};
+ const KIND={short:{ico:'💉',title:'Короткий инсулин'},night:{ico:'🌙',title:'Ночной инсулин'}};
  const PEN={data:null,at:0,loading:false,kind:'short',mode:'view',busy:false};
  const num=v=>String(v).replace('.',',');
  function lineFor(kind){
   const info=PEN.data&&PEN.data[kind];
-  if(!info||!info.configured)return {cls:'',text:KIND[kind].line+' учёт ручки'};
+  if(!info||!info.configured)return {cls:'',text:'Ручка: начать учёт'};
   const days=info.days_left!=null?' · '+(info.days_left<1?'<1 дн.':Math.round(info.days_left)+' дн.'):'';
-  return {cls:info.level||'ok',text:KIND[kind].line+' №'+info.number+' · ~'+Math.max(0,info.remaining)+' ед.'+days};
+  return {cls:info.level||'ok',text:'Ручка №'+info.number+': ~'+Math.max(0,info.remaining)+' ед.'+days};
  }
  function renderLines(){
   [['short','penLineShort'],['night','penLineNight']].forEach(([kind,id])=>{
@@ -10100,7 +10099,7 @@ window.refreshDigest=function(){
    if(!el)return;
    if(!PEN.data){el.hidden=true;return;}
    const l=lineFor(kind);
-   el.hidden=false;el.className='pen-line'+(l.cls?' '+l.cls:'');el.textContent=l.text;
+   el.hidden=false;el.className='metric-latest pen-line'+(l.cls?' '+l.cls:'');el.textContent=l.text;
    el.title=kind==='short'?'Шприц-ручка с коротким инсулином':'Шприц-ручка с ночным инсулином';
   });
  }
@@ -10135,7 +10134,7 @@ window.refreshDigest=function(){
   if(info.history&&info.history.length){
    out+='<div class="pen-hist">Прошлые: '+info.history.map(h=>'№'+h.number+' — '+h.days+' дн., ушло ~'+h.used+' ед.').join(' · ')+'</div>';
   }
-  out+='<div class="pen-foot">К каждой дозе добавлено '+PEN.data.priming+' ед. «выпуска». Расчёт примерный — главнее шкала на ручке.</div>';
+  out+='<div class="pen-foot">К каждой дозе добавлено '+PEN.data.priming+' ед. «выпуска».</div>';
   return out;
  }
  function renderSheet(){
