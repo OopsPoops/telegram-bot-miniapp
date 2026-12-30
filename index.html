@@ -1717,7 +1717,7 @@ button.pen-line{display:flex;align-items:center;padding:0;border:0;background:no
 <div class="metric-copy">
 <div class="metric-name">Инсулин</div>
 <div class="metric-latest" id="insulinLatest">Последнее: <span class="metric-skeleton"></span></div>
-<button class="metric-latest pen-line" id="penLineShort" type="button" data-pen-kind="short" hidden></button>
+<button class="metric-latest pen-line" id="penLineShort" type="button" data-pen-kind="short">Ручка: <span class="metric-skeleton"></span></button>
 </div>
 <div class="metric-loading" id="insulinTotal" role="status" aria-label="Загрузка суммы инсулина">
 <div class="metric-skeleton"></div>
@@ -1824,7 +1824,7 @@ button.pen-line{display:flex;align-items:center;padding:0;border:0;background:no
 <div class="metric-copy">
 <div class="metric-name">Ночной</div>
 <div class="metric-latest" id="nightYesterday">Вчера: <span class="metric-skeleton"></span></div>
-<button class="metric-latest pen-line" id="penLineNight" type="button" data-pen-kind="night" hidden></button>
+<button class="metric-latest pen-line" id="penLineNight" type="button" data-pen-kind="night">Ручка: <span class="metric-skeleton"></span></button>
 </div>
 <div class="night-sky" aria-hidden="true"></div>
 <div class="metric-loading" id="nightFact" role="status" aria-live="polite" aria-label="Загрузка ночного значения">
@@ -10085,7 +10085,8 @@ window.refreshDigest=function(){
 (function(){
  const $=id=>document.getElementById(id);
  const KIND={short:{ico:'💉',title:'Короткий инсулин'},night:{ico:'🌙',title:'Ночной инсулин'}};
- const PEN={data:null,at:0,loading:false,kind:'short',mode:'view',busy:false};
+ const PEN={data:null,at:0,loading:false,kind:'short',mode:'view',busy:false,failed:false};
+ const CACHE='sema-pens'; /* последний ответ храним на устройстве: строка с ручкой показывается сразу, без «прыжка» карточки */
  const num=v=>String(v).replace('.',',');
  function lineFor(kind){
   const info=PEN.data&&PEN.data[kind];
@@ -10097,7 +10098,7 @@ window.refreshDigest=function(){
   [['short','penLineShort'],['night','penLineNight']].forEach(([kind,id])=>{
    const el=$(id);
    if(!el)return;
-   if(!PEN.data){el.hidden=true;return;}
+   if(!PEN.data){if(PEN.failed){el.className='metric-latest pen-line';el.textContent='Ручка: —';}return;} /* пока данных нет — остаётся заготовка, место занято */
    const l=lineFor(kind);
    el.hidden=false;el.className='metric-latest pen-line'+(l.cls?' '+l.cls:'');el.textContent=l.text;
    el.title=kind==='short'?'Шприц-ручка с коротким инсулином':'Шприц-ручка с ночным инсулином';
@@ -10149,11 +10150,13 @@ window.refreshDigest=function(){
   if(!force&&PEN.data&&Date.now()-PEN.at<25000)return;
   PEN.loading=true;
   try{
-   PEN.data=await api('pens_status');PEN.at=Date.now();
+   PEN.data=await api('pens_status');PEN.at=Date.now();PEN.failed=false;
+   try{localStorage.setItem(CACHE,JSON.stringify(PEN.data));}catch(e){}
    renderLines();
    if($('penBackdrop').classList.contains('visible')&&!PEN.busy)renderSheet();
   }catch(error){
    console.error('Ручки:',error);
+   if(!PEN.data){PEN.failed=true;renderLines();}
    if(typeof handleAccessError==='function')handleAccessError(error);
   }finally{PEN.loading=false;}
  }
@@ -10201,6 +10204,7 @@ window.refreshDigest=function(){
   if(btn)act(btn.dataset.penAct);
  });
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+ try{const c=JSON.parse(localStorage.getItem(CACHE)||'null');if(c&&c.short&&c.night){PEN.data=c;renderLines();}}catch(e){}
  window.penRefresh=refresh;
  window.addEventListener('load',()=>setTimeout(()=>refresh(true),1500));
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false);});
