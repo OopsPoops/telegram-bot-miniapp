@@ -1242,11 +1242,15 @@ button.st-ico:active{transform:scale(.88)}
 .dp-c[data-ek]{position:relative}
 
 /* шприц-ручки */
-.pen-line{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pen-line{cursor:pointer;-webkit-tap-highlight-color:transparent;white-space:nowrap}
 button.pen-line{display:flex;align-items:center;padding:0;border:0;background:none;color:inherit;font-family:inherit;text-align:left}
 .pen-line:active{opacity:.6}
 .pen-line[hidden]{display:none}
 .pen-line.warn,.pen-line.crit{color:var(--sg-lo)}   /* ручка заканчивается — красным */
+.pen-card{--glow:240,162,58}
+.metric.digest-card.pen-card .metric-icon{background:linear-gradient(145deg,#fff1d9,#ffd8a1)}
+:root[data-theme="dark"] .metric.digest-card.pen-card .metric-icon{background:linear-gradient(145deg,#5a3d12,#3b2808)}
+.metric.digest-card.pen-card .metric-latest{color:var(--sg-hi)}
 .pen-top{z-index:50}
 .pen-seg{display:flex;gap:4px;margin:14px 0 4px;padding:3px;border-radius:99px;background:rgba(125,135,170,.14)}
 .pen-seg button{flex:1;height:34px;border:0;border-radius:99px;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:750;cursor:pointer}
@@ -1708,6 +1712,14 @@ button.pen-line{display:flex;align-items:center;padding:0;border:0;background:no
 </section>
 </div>
 <div class="carousel-dots tight" id="sugarDots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+<!-- --- Плашка «достань новую ручку»: только тому, кому приходят напоминания; крестик прячет на 30 минут --- -->
+<section class="metric digest-card pen-card" id="penCard" role="button" tabindex="0" aria-label="Подготовить новую шприц-ручку" hidden>
+<div class="metric-head">
+<div class="metric-icon" aria-hidden="true">💉</div>
+<div class="metric-copy"><div class="metric-name" id="penCardTitle">Достань новую ручку</div><div class="metric-latest" id="penCardText"></div></div>
+</div>
+<button class="digest-x" type="button" id="penCardX" aria-label="Закрыть плашку">×</button>
+</section>
 <!-- --- Карточка: инсулин (дневной) + таймер --- -->
 <div class="carousel shadowfix dcar" id="insulinCar">
 <div class="ins-flip" id="insFlip" data-side="front"><div class="ins-flipper" id="insFlipper">
@@ -10086,6 +10098,7 @@ window.refreshDigest=function(){
  const $=id=>document.getElementById(id);
  const KIND={short:{ico:'💉',title:'Короткий инсулин'},night:{ico:'🌙',title:'Ночной инсулин'}};
  const PEN={data:null,at:0,loading:false,kind:'short',mode:'view',busy:false,failed:false};
+ const SNOOZE_KEY='sema-pen-snooze',SNOOZE_MS=30*60*1000; /* закрыли плашку — вернётся через 30 минут, пока не откроют новую ручку */
  const CACHE='sema-pens'; /* последний ответ храним на устройстве: строка с ручкой показывается сразу, без «прыжка» карточки */
  const num=v=>String(v).replace('.',',');
  function lineFor(kind){
@@ -10103,6 +10116,26 @@ window.refreshDigest=function(){
    el.hidden=false;el.className='metric-latest pen-line'+(l.cls?' '+l.cls:'');el.textContent=l.text;
    el.title=kind==='short'?'Шприц-ручка с коротким инсулином':'Шприц-ручка с ночным инсулином';
   });
+ }
+ function needKinds(){return ['short','night'].filter(k=>{const i=PEN.data&&PEN.data[k];return i&&i.configured&&(i.level==='warn'||i.level==='crit');});}
+ const snoozedUntil=()=>{try{return Number(localStorage.getItem(SNOOZE_KEY))||0;}catch(e){return 0;}};
+ function updateCard(){
+  const card=$('penCard');
+  if(!card)return;
+  const kinds=PEN.data&&PEN.data.notify?needKinds():[];   /* notify=true только у получателя напоминаний */
+  const show=kinds.length>0&&Date.now()>=snoozedUntil();
+  if(!show){
+   if(!card.hidden&&!card.classList.contains('closing')){
+    card.classList.add('closing');
+    setTimeout(()=>{if(card.classList.contains('closing')){card.hidden=true;card.classList.remove('closing');}},300);
+   }
+   return;
+  }
+  const names={short:'Короткий',night:'Ночной'};
+  $('penCardTitle').textContent=kinds.length>1?'Достань новые ручки':'Достань новую ручку';
+  $('penCardText').textContent=kinds.map(k=>{const i=PEN.data[k];const d=i.days_left!=null?' · '+(i.days_left<1?'<1 дн.':Math.round(i.days_left)+' дн.'):'';return names[k]+': ~'+Math.max(0,i.remaining)+' ед.'+d;}).join(' · ');
+  card.dataset.penKind=kinds[0];
+  card.classList.remove('closing');card.hidden=false;
  }
  function body(){
   const kind=PEN.kind,info=PEN.data&&PEN.data[kind];
@@ -10152,7 +10185,7 @@ window.refreshDigest=function(){
   try{
    PEN.data=await api('pens_status');PEN.at=Date.now();PEN.failed=false;
    try{localStorage.setItem(CACHE,JSON.stringify(PEN.data));}catch(e){}
-   renderLines();
+   renderLines();updateCard();
    if($('penBackdrop').classList.contains('visible')&&!PEN.busy)renderSheet();
   }catch(error){
    console.error('Ручки:',error);
@@ -10184,7 +10217,7 @@ window.refreshDigest=function(){
   document.querySelectorAll('#penBody button').forEach(b=>b.disabled=true);
   try{
    PEN.data=await api(action,payload);PEN.at=Date.now();PEN.mode='view';
-   renderLines();PEN.busy=false;renderSheet();
+   renderLines();updateCard();PEN.busy=false;renderSheet();
    setToast(toast,name==='new'?'Новая ручка открыта':'Сохранено','ok');
    if(typeof uiHaptic==='function')uiHaptic('success');
   }catch(error){
@@ -10204,10 +10237,24 @@ window.refreshDigest=function(){
   if(btn)act(btn.dataset.penAct);
  });
  document.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
- try{const c=JSON.parse(localStorage.getItem(CACHE)||'null');if(c&&c.short&&c.night){PEN.data=c;renderLines();}}catch(e){}
+ try{const c=JSON.parse(localStorage.getItem(CACHE)||'null');if(c&&c.short&&c.night){PEN.data=c;renderLines();updateCard();}}catch(e){}
+ const card=$('penCard');
+ if(card){
+  card.addEventListener('click',e=>{
+   if(e.target.closest('#penCardX')){
+    e.stopPropagation();
+    try{localStorage.setItem(SNOOZE_KEY,String(Date.now()+SNOOZE_MS));}catch(err){}
+    updateCard();
+    return;
+   }
+   open(card.dataset.penKind||'short');
+  });
+  card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(card.dataset.penKind||'short');}});
+ }
+ setInterval(updateCard,30000);   /* время тишины вышло — плашка возвращается */
  window.penRefresh=refresh;
  window.addEventListener('load',()=>setTimeout(()=>refresh(true),1500));
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false);});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){refresh(false);updateCard();}});
 })();
 </script>
 <!-- праздничные оформления: движок и по файлу на каждый праздник -->
