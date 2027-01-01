@@ -1226,6 +1226,9 @@ button.st-ico:active{transform:scale(.88)}
 .cm-text::placeholder{color:var(--muted)}
 /* правка записи из окна дня */
 .ee-top{z-index:60}
+.ee-del{width:100%;height:44px;margin-top:10px;border:0;border-radius:14px;background:transparent;color:#e0525e;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.ee-del.armed{background:#e0525e;color:#fff}
+.ee-del:disabled{opacity:.45}
 .ee-row{display:flex;justify-content:space-between;gap:12px;margin:14px 0 10px}
 .ee-f{flex:none;min-width:0;display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted)}
 .ee-row .ee-f{width:calc(50% - 6px);max-width:150px;align-items:stretch}
@@ -2344,6 +2347,7 @@ button.pen-line{display:flex;align-items:center;padding:0;border:0;background:no
 </div>
 <label class="ee-f ee-note"><span id="eeNoteLabel">Комментарий</span><textarea class="cm-text" id="eeNote" rows="2" maxlength="200" enterkeyhint="done" autocomplete="off"></textarea></label>
 <div class="food-actions"><button class="food-skip" id="eeCancel" type="button">Отмена</button><button class="food-save" id="eeSave" type="button">Сохранить</button></div>
+<button class="ee-del" id="eeDelete" type="button">Удалить запись</button>
 <div class="toast" id="eeToast"></div>
 </section>
 </div>
@@ -7457,7 +7461,7 @@ stRefresh();
 <script>
 (function(){
 const $=id=>document.getElementById(id);
-const APP_VERSION='v20261121_1';          /* ← менять при каждом обновлении: vГГГГММДД_N */
+const APP_VERSION='v20270101_1';          /* ← менять при каждом обновлении: vГГГГММДД_N */
 const DEV_CHAT='https://t.me/larik_11';
 const CH_IDS=['trend','compare','range','distribution','daily','activity','dynamics','effect','summary','stats'];
 const CH_NAMES={trend:'Динамика по дням',compare:'Сравнение трёх недель',range:'Доля в целевом диапазоне',distribution:'Распределение измерений',daily:'Суточная сводка',activity:'Активность по времени',dynamics:'Тренды',effect:'Укол и сахар',summary:'Итоги',stats:'Статистика по месяцам'};
@@ -8112,6 +8116,7 @@ function entryEditOpen(cell){
  note.maxLength=sugar?200:300;
  const save=$('eeSave');save.textContent='Сохранить';save.disabled=false;
  setToast($('eeToast'),'');
+ eeDisarm();$('eeDelete').disabled=false;
  $('entryEditBackdrop').classList.add('visible');
 }
 function entryEditClose(){
@@ -8128,22 +8133,55 @@ async function entryEditSave(){
  if(sugar&&(num<2||num>20)){setToast(toast,'Сахар — от 2 до 20','error');return;}
  if(!sugar&&(!Number.isInteger(num)||num<1||num>20)){setToast(toast,'Инсулин — целое число от 1 до 20','error');return;}
  const note=$('eeNote').value.replace(/\s+/g,' ').trim();
- eeState.busy=true;save.disabled=true;save.textContent='Сохраняю…';setToast(toast,'');
+ eeDisarm();
+ eeState.busy=true;save.disabled=true;$('eeDelete').disabled=true;save.textContent='Сохраняю…';setToast(toast,'');
  try{
   await api('entry_edit',{kind:eeState.kind,entry:{date:eeState.date,time:eeState.time,value:eeState.value},changes:{time,value:raw,note}});
   uiHaptic('success');
-  /* всё, что считается из записей, перечитает данные: окна дня, графики, карточки главной, похожие случаи */
-  invalidateHistoryWindow();
-  try{insSim.stale=true;}catch(e){}try{nSim.stale=true;}catch(e){}try{mSim.stale=true;}catch(e){}
-  try{await getHistory(true);}catch(e){console.error(e);}
-  const list=document.querySelector('#dayPopup .dp-list'),top=list?list.scrollTop:0;
-  if($('dayPopup')){dpRender();const l2=document.querySelector('#dayPopup .dp-list');if(l2)l2.scrollTop=top;}
-  if(typeof loadHomeCards==='function')loadHomeCards(false);
+  await entryChanged();
   save.textContent='Сохранено ✓';eeState.busy=false;
   setTimeout(entryEditClose,450);
  }catch(error){
-  eeState.busy=false;save.disabled=false;save.textContent='Сохранить';
+  eeState.busy=false;save.disabled=false;$('eeDelete').disabled=false;save.textContent='Сохранить';
   setToast(toast,'Не удалось сохранить: '+error.message,'error');
+  uiHaptic('error');
+  if(typeof handleAccessError==='function')handleAccessError(error);
+ }
+}
+/* всё, что считается из записей, перечитает данные: окна дня, графики, карточки главной, похожие случаи */
+async function entryChanged(){
+ invalidateHistoryWindow();
+ try{insSim.stale=true;}catch(e){}try{nSim.stale=true;}catch(e){}try{mSim.stale=true;}catch(e){}
+ try{await getHistory(true);}catch(e){console.error(e);}
+ const list=document.querySelector('#dayPopup .dp-list'),top=list?list.scrollTop:0;
+ if($('dayPopup')){dpRender();const l2=document.querySelector('#dayPopup .dp-list');if(l2)l2.scrollTop=top;}
+ if(typeof loadHomeCards==='function')loadHomeCards(false);
+}
+/* удаление в два тапа: первый «взводит» кнопку на 4 секунды, второй удаляет */
+let eeArmTimer=0;
+function eeDisarm(){
+ clearTimeout(eeArmTimer);
+ const b=$('eeDelete');b.classList.remove('armed');b.textContent='Удалить запись';
+}
+async function entryEditDelete(){
+ if(eeState.busy)return;
+ const del=$('eeDelete'),save=$('eeSave'),toast=$('eeToast');
+ if(!del.classList.contains('armed')){
+  del.classList.add('armed');del.textContent='Точно удалить? Нажми ещё раз';
+  selectionHaptic();eeArmTimer=setTimeout(eeDisarm,4000);
+  return;
+ }
+ clearTimeout(eeArmTimer);
+ eeState.busy=true;save.disabled=true;del.disabled=true;del.textContent='Удаляю…';setToast(toast,'');
+ try{
+  await api('entry_delete',{kind:eeState.kind,entry:{date:eeState.date,time:eeState.time,value:eeState.value}});
+  uiHaptic('success');
+  await entryChanged();
+  del.textContent='Удалено ✓';eeState.busy=false;
+  setTimeout(entryEditClose,450);
+ }catch(error){
+  eeState.busy=false;save.disabled=false;del.disabled=false;eeDisarm();
+  setToast(toast,'Не удалось удалить: '+error.message,'error');
   uiHaptic('error');
   if(typeof handleAccessError==='function')handleAccessError(error);
  }
@@ -8154,6 +8192,7 @@ async function entryEditSave(){
  bd.addEventListener('click',e=>{if(e.target===bd)entryEditClose();});
  $('eeCancel').addEventListener('click',entryEditClose);
  $('eeSave').addEventListener('click',entryEditSave);
+ $('eeDelete').addEventListener('click',entryEditDelete);
  ['eeTime','eeValue'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();entryEditSave();}}));
 })();
 function dpMoreCheck(){
